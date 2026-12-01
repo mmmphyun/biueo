@@ -88,6 +88,7 @@ describe('foleySynth', () => {
       synth.playCollision(6);
       synth.playShakeRattle(0.8);
       synth.playBookPickup();
+      synth.playSlotTick();
       synth.playBookSnap(2);
       synth.playCompartmentOrderChime();
       synth.playDoorLatch(true);
@@ -209,5 +210,36 @@ describe('foleySynth', () => {
     synth.playCompartmentOrderChime();
     expect(mock.oscillators.length).toBe(2);
     expect(vibrateMock).not.toHaveBeenCalled();
+  });
+
+  it('throttles playSlotTick within 60ms cooldown without triggering haptic and suppresses when muted', () => {
+    const mock = createMockAudioContext();
+    const vibrateMock = vi.fn(() => true);
+    vi.stubGlobal('navigator', { vibrate: vibrateMock });
+    let clockMs = 1000;
+
+    const synth = createFoleySynth({
+      createContext: () => mock.ctx,
+      nowMs: () => clockMs,
+    });
+
+    synth.playSlotTick();
+    expect(mock.oscillators.length).toBe(1);
+    expect(mock.bufferSources.length).toBe(1);
+    expect(vibrateMock).not.toHaveBeenCalled();
+
+    clockMs += 30;
+    synth.playSlotTick();
+    expect(mock.oscillators.length).toBe(1);
+
+    clockMs += 35;
+    synth.playSlotTick();
+    expect(mock.oscillators.length).toBe(2);
+    expect(vibrateMock).not.toHaveBeenCalled();
+
+    synth.setEnabled(false);
+    clockMs += 100;
+    synth.playSlotTick();
+    expect(mock.oscillators.length).toBe(2);
   });
 });

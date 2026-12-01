@@ -7,6 +7,7 @@ const MASTER_GAIN_LEVEL = 0.85;
 const COLLISION_AUDIO_COOLDOWN_MS = 32;
 const COLLISION_HAPTIC_COOLDOWN_MS = 85;
 const SHAKE_RATTLE_COOLDOWN_MS = 105;
+const SLOT_TICK_COOLDOWN_MS = 60;
 
 export function readAudioEnabledPreference(): boolean {
   try {
@@ -53,6 +54,7 @@ export interface FoleySynth {
   playCollision(impactSpeed: number): void;
   playShakeRattle(intensity?: number): void;
   playBookPickup(): void;
+  playSlotTick(): void;
   playBookSnap(thicknessTier?: BookThicknessTier): void;
   playCompartmentOrderChime(): void;
   playDoorLatch(isOpening: boolean): void;
@@ -101,6 +103,7 @@ export function createFoleySynth(options: FoleySynthOptions = {}): FoleySynth {
   let lastCollisionAudioMs = -1000;
   let lastCollisionHapticMs = -1000;
   let lastShakeRattleMs = -1000;
+  let lastSlotTickMs = -Infinity;
   let voiceSeq = 0;
 
   const buildNoiseBuffer = (audioCtx: AudioContext): AudioBuffer => {
@@ -372,6 +375,34 @@ export function createFoleySynth(options: FoleySynthOptions = {}): FoleySynth {
     osc.stop(t0 + 0.04);
   };
 
+  const playSlotTick = (): void => {
+    if (!enabled) return;
+    const now = nowMs();
+    if (now - lastSlotTickMs < SLOT_TICK_COOLDOWN_MS) return;
+    lastSlotTickMs = now;
+
+    const audioCtx = ensureContext();
+    if (!audioCtx || !masterGain) return;
+
+    const t0 = audioCtx.currentTime;
+    playNoiseBurst(audioCtx, t0, 0.014, 'bandpass', 2400, 1900, 2.2, 0.032);
+
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(720, t0);
+    osc.frequency.exponentialRampToValueAtTime(520, t0 + 0.016);
+
+    const env = audioCtx.createGain();
+    env.gain.setValueAtTime(0.0001, t0);
+    env.gain.linearRampToValueAtTime(0.018, t0 + 0.002);
+    env.gain.exponentialRampToValueAtTime(0.0004, t0 + 0.016);
+
+    osc.connect(env);
+    env.connect(masterGain);
+    osc.start(t0);
+    osc.stop(t0 + 0.02);
+  };
+
   const playBookSnap = (thicknessTier: BookThicknessTier = 1): void => {
     if (!enabled) return;
     const snapMs = thicknessTier === 0 ? 18 : thicknessTier === 2 ? 30 : 24;
@@ -381,28 +412,32 @@ export function createFoleySynth(options: FoleySynthOptions = {}): FoleySynth {
     if (!audioCtx || !masterGain) return;
 
     const t0 = audioCtx.currentTime;
+    // 1단 어택: 종이 표지가 칸 벽·이웃 책등에 닿는 짧은 스침음
+    playNoiseBurst(audioCtx, t0, 0.018, 'bandpass', 2400, 1800, 1.5, 0.075);
+
+    const tHit = t0 + 0.012;
     const baseHz = thicknessTier === 0 ? 196 : thicknessTier === 2 ? 138 : 164;
 
     const lp = audioCtx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(850, t0);
+    lp.frequency.setValueAtTime(1350, tHit);
 
     const oscMain = audioCtx.createOscillator();
     oscMain.type = 'triangle';
-    oscMain.frequency.setValueAtTime(baseHz, t0);
-    oscMain.frequency.exponentialRampToValueAtTime(baseHz * 0.55, t0 + 0.055);
+    oscMain.frequency.setValueAtTime(baseHz, tHit);
+    oscMain.frequency.exponentialRampToValueAtTime(baseHz * 0.55, tHit + 0.055);
 
     const oscSub = audioCtx.createOscillator();
     oscSub.type = 'sine';
-    oscSub.frequency.setValueAtTime(baseHz * 0.5, t0);
+    oscSub.frequency.setValueAtTime(baseHz * 0.5, tHit);
 
     const subGain = audioCtx.createGain();
-    subGain.gain.setValueAtTime(0.55, t0);
+    subGain.gain.setValueAtTime(0.55, tHit);
 
     const env = audioCtx.createGain();
-    env.gain.setValueAtTime(0.0001, t0);
-    env.gain.linearRampToValueAtTime(0.22, t0 + 0.003);
-    env.gain.exponentialRampToValueAtTime(0.0006, t0 + 0.085);
+    env.gain.setValueAtTime(0.0001, tHit);
+    env.gain.linearRampToValueAtTime(0.28, tHit + 0.003);
+    env.gain.exponentialRampToValueAtTime(0.0006, tHit + 0.085);
 
     oscMain.connect(lp);
     oscSub.connect(subGain);
@@ -410,12 +445,13 @@ export function createFoleySynth(options: FoleySynthOptions = {}): FoleySynth {
     lp.connect(env);
     env.connect(masterGain);
 
-    oscMain.start(t0);
-    oscMain.stop(t0 + 0.095);
-    oscSub.start(t0);
-    oscSub.stop(t0 + 0.095);
+    oscMain.start(tHit);
+    oscMain.stop(tHit + 0.095);
+    oscSub.start(tHit);
+    oscSub.stop(tHit + 0.095);
 
-    playNoiseBurst(audioCtx, t0, 0.022, 'bandpass', 1150, 920, 1.8, 0.08);
+    // 2단 어택: 선반 바닥에 닿는 또렷한 목재 클릭
+    playNoiseBurst(audioCtx, tHit, 0.02, 'bandpass', 2100, 1500, 2.0, 0.13);
   };
 
   const playCompartmentOrderChime = (): void => {
@@ -567,6 +603,7 @@ export function createFoleySynth(options: FoleySynthOptions = {}): FoleySynth {
     playCollision,
     playShakeRattle,
     playBookPickup,
+    playSlotTick,
     playBookSnap,
     playCompartmentOrderChime,
     playDoorLatch,
