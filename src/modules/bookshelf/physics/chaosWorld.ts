@@ -943,6 +943,39 @@ export class ChaosWorld {
     );
   }
 
+  /**
+   * 열린 데스크 위에 놓인 미배치 책들에게 흔들기 충격을 가한다.
+   */
+  applyDeskShakeBurst(vx: number, vy: number): void {
+    if (
+      this.bodiesById.size === 0 ||
+      (this.mode !== 'desk_drop' && this.mode !== 'desk_spill')
+    ) {
+      return;
+    }
+    if (this.mode === 'desk_drop') {
+      this.dropElapsedMs = 0;
+    }
+    this.impulseCounter += 1;
+    const rand = mulberry32(6311 + this.impulseCounter * 83);
+    for (const body of this.bodiesById.values()) {
+      Matter.Sleeping.set(body, false);
+      const nextVx = vx + (rand() - 0.5) * 3.2;
+      const nextVy = vy - (1.4 + rand() * 2.4);
+      const speed = Math.hypot(nextVx, nextVy);
+      const scale = speed > MAX_BODY_SPEED ? MAX_BODY_SPEED / speed : 1;
+      Matter.Body.setVelocity(body, {
+        x: nextVx * scale,
+        y: nextVy * scale,
+      });
+      Matter.Body.setAngularVelocity(
+        body,
+        Math.max(-MAX_ANGULAR_SPEED, Math.min(MAX_ANGULAR_SPEED, (rand() - 0.5) * 0.16))
+      );
+      this.clampBodyInsideBounds(body);
+    }
+  }
+
   private updateDropPhysicsParams(): void {
     this.engine.gravity.y = 1.35;
     let airDrag = 0.018;

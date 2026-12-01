@@ -139,6 +139,7 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
   let hasUserInteracted = false;
   let idleCueTimeoutId: number | null = null;
   let pendingBookTapTimeoutId: number | null = null;
+  let lastPreviewSlotKey: string | null = null;
 
   let spaceHeld = false;
   let spacePulseTimerMs = 0;
@@ -1101,6 +1102,42 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
     }
   };
 
+  const shakeDeskUnplacedBooks = (dirSign: number, intensity: number) => {
+    if (!volume || !layout || shelfState !== 'OPEN_TIDYING' || activeDrag !== null) return;
+    const restingPoses = volume.books
+      .filter((b) => b.placement === null)
+      .flatMap((b) => {
+        const rp = poses.get(b.id);
+        if (!rp) return [];
+        return [
+          {
+            bookId: b.id,
+            centerX: rp.x,
+            centerY: rp.y,
+            widthPx: rp.widthPx,
+            heightPx: rp.heightPx,
+            angleRad: rp.angle,
+          },
+        ];
+      });
+    if (restingPoses.length === 0) return;
+
+    const clamped = Math.max(0.3, Math.min(1.0, intensity));
+    if (!chaosWorld) {
+      const deskBounds = computeDeskSafeBounds(layout.viewportW, layout.viewportH);
+      chaosWorld = new ChaosWorld(deskBounds, (impactSpeed) =>
+        foley.playCollision(impactSpeed)
+      );
+      chaosWorld.enterDeskDropMode(layout.viewportW, layout.viewportH, restingPoses);
+    }
+
+    const amp = prefersReducedMotion() ? 0.35 : 1;
+    chaosWorld.applyDeskShakeBurst(dirSign * 9 * clamped * amp, -5.5 * clamped * amp);
+    foley.playShakeRattle(clamped);
+    isSpillingToDesk = true;
+    requestRedraw();
+  };
+
   const handlePointerDown = (e: PointerEvent) => {
     if (!canvas || !layout || !volume) return;
     markUserInteracted();
@@ -1230,6 +1267,7 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
       const dist = Math.hypot(px - drag.downX, py - drag.downY);
       if (!drag.isDraggingBook && dist >= getDragStartThresholdPx(drag.pointerType)) {
         drag.isDraggingBook = true;
+        lastPreviewSlotKey = null;
         foley.playBookPickup();
         chaosWorld?.removeBody(targetBookId);
         const grabbedBook = volume.books.find((b) => b.id === targetBookId);
@@ -1275,7 +1313,9 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
         );
         pose.targetX = center.x;
         pose.targetY = center.y;
-        pose.targetAngle = 0;
+        pose.targetAngle = prefersReducedMotion()
+          ? 0
+          : Math.max(-0.11, Math.min(0.11, drag.velX * 0.00018));
         pose.targetScale = 1.05;
 
         insertionPreview = computeInsertionPreview(
@@ -1285,6 +1325,13 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
           volume.books,
           layout
         );
+        const nextPreviewKey = insertionPreview
+          ? `${insertionPreview.compartmentIndex}:${insertionPreview.insertIndex}`
+          : null;
+        if (nextPreviewKey !== null && nextPreviewKey !== lastPreviewSlotKey) {
+          foley.playSlotTick();
+        }
+        lastPreviewSlotKey = nextPreviewKey;
         syncTargetsFromPlacements(
           volume.books,
           poses,
@@ -1314,6 +1361,14 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
     if (drag.mode === 'frame_shake') {
       frameTargetX = 0;
       frameTargetY = 0;
+      const tapDist = Math.hypot(px - drag.downX, py - drag.downY);
+      if (e.type === 'pointerup' && shelfState === 'LOCKED_NEAT' && tapDist < 10) {
+        shakeDirSign = -shakeDirSign;
+        frameShakeVx += shakeDirSign * (prefersReducedMotion() ? 24 : 78);
+        foley.playShakeRattle(0.42);
+        latchWiggleTimer = 0.45;
+        latchGlintTimer = 1.0;
+      }
       const onGrabZone =
         pointInRect(px, py, layout.frameRect) || pointInRect(px, py, layout.latchHitRect);
       canvas.style.cursor = onGrabZone ? 'grab' : 'default';
@@ -1322,6 +1377,7 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
     }
 
     if (drag.mode === 'book_candidate' && drag.bookId) {
+      lastPreviewSlotKey = null;
       if (!drag.isDraggingBook) {
         const duration = performance.now() - drag.downTimeMs;
         canvas.style.cursor = hoveredBookId === drag.bookId ? 'grab' : 'default';
@@ -1361,6 +1417,32 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
           insertionPreview = null;
           syncTargetsFromPlacements(volume.books, poses, layout, null, null);
           foley.playBookSnap(book.thicknessTier);
+
+          if (!prefersReducedMotion()) {
+            pose.y += 4;
+            pose.scale = 1.04;
+            const placedOrder = book.placement?.orderInCompartment;
+            if (placedOrder !== undefined) {
+              for (const neighbor of volume.books) {
+                if (
+                  neighbor.id === book.id ||
+                  neighbor.placement?.compartmentIndex !== targetCompIdx
+                ) {
+                  continue;
+                }
+                const nPose = poses.get(neighbor.id);
+                if (!nPose) continue;
+                const nOrder = neighbor.placement.orderInCompartment;
+                if (nOrder === placedOrder - 1) {
+                  nPose.x -= 2.5;
+                  nPose.angle -= 0.03;
+                } else if (nOrder === placedOrder + 1) {
+                  nPose.x += 2.5;
+                  nPose.angle += 0.03;
+                }
+              }
+            }
+          }
 
           const afterLiveKinds = detectLiveCompartmentOrders(volume.books, targetCompIdx);
           if (afterLiveKinds.some((kind) => !beforeLiveKinds.has(kind))) {
@@ -1448,7 +1530,16 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
 
   const handleDeviceMotion = (e: DeviceMotionEvent) => {
     if (!motionShakeEnabled) return;
-    if (shelfState !== 'LOCKED_NEAT' && shelfState !== 'SHAKING_CHAOS') return;
+    if (document.querySelector('dialog[open]')) return;
+    if (
+      shelfState !== 'LOCKED_NEAT' &&
+      shelfState !== 'SHAKING_CHAOS' &&
+      shelfState !== 'OPEN_TIDYING'
+    ) {
+      return;
+    }
+    if (shelfState === 'OPEN_TIDYING' && activeDrag !== null) return;
+
     const hit = motionDetector.sample(
       e.acceleration,
       e.accelerationIncludingGravity,
@@ -1459,7 +1550,11 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
     shakeDirSign = hit.dirSign;
     markUserInteracted();
     foley.unlock();
-    triggerShake(hit.intensity);
+    if (shelfState === 'OPEN_TIDYING') {
+      shakeDeskUnplacedBooks(hit.dirSign, hit.intensity);
+    } else {
+      triggerShake(hit.intensity);
+    }
   };
 
   const handleResize = () => {
@@ -1531,6 +1626,7 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
 
   const unmount = () => {
     clearPendingBookTap();
+    lastPreviewSlotKey = null;
     if (idleCueTimeoutId !== null) {
       window.clearTimeout(idleCueTimeoutId);
       idleCueTimeoutId = null;
@@ -1583,6 +1679,7 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
 
   const loadVolume = (nextVolume: ShelfVolume) => {
     clearPendingBookTap();
+    lastPreviewSlotKey = null;
     if (idleCueTimeoutId !== null) {
       window.clearTimeout(idleCueTimeoutId);
       idleCueTimeoutId = null;

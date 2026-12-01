@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultVolume } from '../data/defaultBooks';
 import { computeBookDimensions, computeShelfLayout } from '../layout/shelfLayout';
-import { ChaosWorld } from './chaosWorld';
+import { ChaosWorld, computeDeskSafeBounds } from './chaosWorld';
 import { buildNeatPoses } from './slotSystem';
 
 describe('ChaosWorld boundary containment & speed clamping', () => {
@@ -491,6 +491,39 @@ describe('ChaosWorld 2.5D depth & Tip vs Slip physics', () => {
 
     expect(world.getDislodgedCount()).toBeGreaterThan(firstBurstDislodged);
     expect(world.getSeatedCount()).toBeLessThan(volume.books.length - firstBurstDislodged);
+    world.dispose();
+  });
+
+  it('wakes resting desk books on applyDeskShakeBurst within mobile desk bounds and settles afterward', () => {
+    const { layout, spawns } = createSpawnList(390, 844, '3x3');
+    const safeBounds = computeDeskSafeBounds(390, 844);
+    const resting = [
+      { ...spawns[0], centerX: 120, centerY: 700, angleRad: 0.1 },
+      { ...spawns[1], centerX: 250, centerY: 710, angleRad: -0.2 },
+    ];
+
+    const world = new ChaosWorld(layout.innerRect);
+    world.enterDeskDropMode(390, 844, resting);
+    world.applyDeskShakeBurst(9, -5.5);
+
+    for (let f = 0; f < 10; f += 1) {
+      world.step(16.67);
+    }
+    const midPoses = world.getBodyPoses();
+    expect(midPoses.size).toBe(2);
+    const moved0 = midPoses.get(resting[0].bookId)!;
+    expect(Math.hypot(moved0.x - 120, moved0.y - 700)).toBeGreaterThan(2);
+    for (const p of midPoses.values()) {
+      expect(p.x).toBeGreaterThanOrEqual(safeBounds.x);
+      expect(p.x).toBeLessThanOrEqual(safeBounds.x + safeBounds.w);
+      expect(p.y).toBeGreaterThanOrEqual(safeBounds.y);
+      expect(p.y).toBeLessThanOrEqual(safeBounds.y + safeBounds.h);
+    }
+
+    for (let f = 0; f < 240 && !world.isSpillSettled(); f += 1) {
+      world.step(16.67);
+    }
+    expect(world.isSpillSettled()).toBe(true);
     world.dispose();
   });
 });
