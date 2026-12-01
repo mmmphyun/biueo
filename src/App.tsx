@@ -212,6 +212,10 @@ export default function App() {
     setTappedBookId(bookId);
   }, []);
 
+  const handleCloseBookNote = useCallback(() => {
+    setTappedBookId(null);
+  }, []);
+
   const handleShelfCommit = useCallback(
     (books: BookModel[]) => {
       const nowIso = new Date().toISOString();
@@ -564,7 +568,7 @@ export default function App() {
         book={tappedBook}
         themeId={themeId}
         onSaveNote={handleSaveBookNote}
-        onClose={() => setTappedBookId(null)}
+        onClose={handleCloseBookNote}
       />
     </main>
   );

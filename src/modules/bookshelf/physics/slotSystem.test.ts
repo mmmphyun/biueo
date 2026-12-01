@@ -11,6 +11,7 @@ import {
   canCompartmentFit,
   commitBookPlacement,
   computeInsertionPreview,
+  getDragStartThresholdPx,
   getEffectiveDragCenter,
   isShortTap,
   pickBookAtPoint,
@@ -72,10 +73,17 @@ describe('SlotSystem kinematics, capacity, and touch ergonomics', () => {
     expect(mouseCenter.y).toBe(400);
   });
 
-  it('enforces <6px and <220ms boundary for short tap vs drag', () => {
+  it('enforces <6px/<220ms for mouse and relaxed <14px/<360ms for touch short taps', () => {
+    expect(getDragStartThresholdPx('mouse')).toBe(6);
+    expect(getDragStartThresholdPx('touch')).toBe(14);
+
     expect(isShortTap(100, 100, 103, 102, 180)).toBe(true);
     expect(isShortTap(100, 100, 106, 100, 150)).toBe(false);
     expect(isShortTap(100, 100, 101, 101, 220)).toBe(false);
+
+    expect(isShortTap(100, 100, 111, 100, 300, 'touch')).toBe(true);
+    expect(isShortTap(100, 100, 114, 100, 200, 'touch')).toBe(false);
+    expect(isShortTap(100, 100, 102, 102, 360, 'touch')).toBe(false);
   });
 
   it('preserves placement metadata cleanly when building neat poses and updating compartment placement', () => {

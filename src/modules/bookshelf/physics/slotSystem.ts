@@ -25,6 +25,12 @@ export const TOUCH_MAGNET_RADIUS_PX = 28;
 export const TOUCH_LIFT_OFFSET_Y_PX = -48;
 export const SHORT_TAP_MAX_DIST_PX = 6;
 export const SHORT_TAP_MAX_DURATION_MS = 220;
+export const TOUCH_SHORT_TAP_MAX_DIST_PX = 14;
+export const TOUCH_SHORT_TAP_MAX_DURATION_MS = 360;
+
+export function getDragStartThresholdPx(pointerType: string): number {
+  return pointerType === 'touch' ? TOUCH_SHORT_TAP_MAX_DIST_PX : SHORT_TAP_MAX_DIST_PX;
+}
 
 export interface KinematicBookPose {
   readonly bookId: string;
@@ -471,12 +477,14 @@ export function isShortTap(
   downY: number,
   upX: number,
   upY: number,
-  durationMs: number
+  durationMs: number,
+  pointerType = 'mouse'
 ): boolean {
-  return (
-    Math.hypot(upX - downX, upY - downY) < SHORT_TAP_MAX_DIST_PX &&
-    durationMs < SHORT_TAP_MAX_DURATION_MS
-  );
+  const maxDist =
+    pointerType === 'touch' ? TOUCH_SHORT_TAP_MAX_DIST_PX : SHORT_TAP_MAX_DIST_PX;
+  const maxDuration =
+    pointerType === 'touch' ? TOUCH_SHORT_TAP_MAX_DURATION_MS : SHORT_TAP_MAX_DURATION_MS;
+  return Math.hypot(upX - downX, upY - downY) < maxDist && durationMs < maxDuration;
 }
 
 export function buildNeatPoses(

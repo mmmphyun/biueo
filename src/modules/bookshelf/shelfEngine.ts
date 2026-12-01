@@ -42,6 +42,7 @@ import {
   buildNeatPoses,
   commitBookPlacement,
   computeInsertionPreview,
+  getDragStartThresholdPx,
   getEffectiveDragCenter,
   isShortTap,
   pickBookAtPoint,
@@ -137,6 +138,7 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
   let liveCompartmentPulses: CompartmentSparklePulse[] = [];
   let hasUserInteracted = false;
   let idleCueTimeoutId: number | null = null;
+  let pendingBookTapTimeoutId: number | null = null;
 
   let spaceHeld = false;
   let spacePulseTimerMs = 0;
@@ -149,6 +151,13 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
   const prefersReducedMotion = () =>
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const clearPendingBookTap = () => {
+    if (pendingBookTapTimeoutId !== null) {
+      window.clearTimeout(pendingBookTapTimeoutId);
+      pendingBookTapTimeoutId = null;
+    }
+  };
 
   const markUserInteracted = () => {
     hasUserInteracted = true;
@@ -1219,7 +1228,7 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
     if (drag.mode === 'book_candidate' && drag.bookId) {
       const targetBookId = drag.bookId;
       const dist = Math.hypot(px - drag.downX, py - drag.downY);
-      if (!drag.isDraggingBook && dist >= 6) {
+      if (!drag.isDraggingBook && dist >= getDragStartThresholdPx(drag.pointerType)) {
         drag.isDraggingBook = true;
         foley.playBookPickup();
         chaosWorld?.removeBody(targetBookId);
@@ -1316,9 +1325,18 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
       if (!drag.isDraggingBook) {
         const duration = performance.now() - drag.downTimeMs;
         canvas.style.cursor = hoveredBookId === drag.bookId ? 'grab' : 'default';
-        if (isShortTap(drag.downX, drag.downY, px, py, duration)) {
+        if (
+          e.type === 'pointerup' &&
+          isShortTap(drag.downX, drag.downY, px, py, duration, drag.pointerType)
+        ) {
+          const tappedBookId = drag.bookId;
           foley.playPageFlip();
-          callbacks.onBookTap(drag.bookId);
+          // Android Chrome의 pointerup·합성 click 완료 후 showModal()을 실행해 closedby="any" 즉시 닫힘 경합을 막는다.
+          clearPendingBookTap();
+          pendingBookTapTimeoutId = window.setTimeout(() => {
+            pendingBookTapTimeoutId = null;
+            callbacks.onBookTap(tappedBookId);
+          }, 0);
         }
         return;
       }
@@ -1512,6 +1530,7 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
   };
 
   const unmount = () => {
+    clearPendingBookTap();
     if (idleCueTimeoutId !== null) {
       window.clearTimeout(idleCueTimeoutId);
       idleCueTimeoutId = null;
@@ -1563,6 +1582,7 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
   };
 
   const loadVolume = (nextVolume: ShelfVolume) => {
+    clearPendingBookTap();
     if (idleCueTimeoutId !== null) {
       window.clearTimeout(idleCueTimeoutId);
       idleCueTimeoutId = null;
