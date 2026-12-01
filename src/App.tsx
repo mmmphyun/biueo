@@ -37,6 +37,7 @@ import type {
   DeskColorMode,
   DeskThemeId,
   DetectedOrder,
+  OnboardingHintsSeen,
   RitualNote,
   ShelfEngineController,
   ShelfEngineSnapshot,
@@ -82,6 +83,11 @@ export default function App() {
   const [motionShakeEnabled, setMotionShakeEnabled] = useState<boolean>(
     () => motionSupported && !needsMotionPermission
   );
+  const [hintsSeen, setHintsSeen] = useState<OnboardingHintsSeen>(() => ({
+    shakeOrUnlatch: false,
+    dragOrTapBook: false,
+    closeLatch: false,
+  }));
   const [preferences, setPreferences] = useState<UserPreferences>(() => ({
     ...createDefaultPreferences('vol-1-3x3', themeId),
     audioEnabled,
@@ -136,6 +142,7 @@ export default function App() {
         setColorMode(loadedTheme.mode);
       }
       setAudioEnabled(loaded.preferences.audioEnabled);
+      setHintsSeen(loaded.preferences.hintsSeen);
       setVolumeRevision((r) => r + 1);
       setHydrated(true);
     });
@@ -166,12 +173,13 @@ export default function App() {
       activeVolumeId,
       audioEnabled,
       motionShakeEnabled,
+      hintsSeen,
     };
     setPreferences(nextPrefs);
     void savePreferences(nextPrefs);
     // 환경 설정 변경 시에만 preferences 스토어를 갱신한다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, themeId, activeVolumeId, audioEnabled, motionShakeEnabled]);
+  }, [hydrated, themeId, activeVolumeId, audioEnabled, motionShakeEnabled, hintsSeen]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -206,10 +214,20 @@ export default function App() {
 
   const handleStateChange = useCallback((next: ShelfEngineSnapshot) => {
     setSnapshot(next);
+    if (next.state !== 'LOCKED_NEAT') {
+      setHintsSeen((prev) =>
+        prev.shakeOrUnlatch ? prev : { ...prev, shakeOrUnlatch: true }
+      );
+    }
   }, []);
 
   const handleBookTap = useCallback((bookId: string) => {
     setTappedBookId(bookId);
+    setHintsSeen((prev) =>
+      prev.shakeOrUnlatch && prev.dragOrTapBook
+        ? prev
+        : { ...prev, shakeOrUnlatch: true, dragOrTapBook: true }
+    );
   }, []);
 
   const handleCloseBookNote = useCallback(() => {
@@ -218,6 +236,11 @@ export default function App() {
 
   const handleShelfCommit = useCallback(
     (books: BookModel[]) => {
+      setHintsSeen((prev) =>
+        prev.shakeOrUnlatch && prev.dragOrTapBook
+          ? prev
+          : { ...prev, shakeOrUnlatch: true, dragOrTapBook: true }
+      );
       const nowIso = new Date().toISOString();
       setVolumes((prev) => {
         const nextList = prev.map((vol) => {
@@ -327,10 +350,11 @@ export default function App() {
       activeVolumeId: activeVolume.id,
       audioEnabled,
       motionShakeEnabled,
+      hintsSeen,
     };
     const payload = createBackupPayload(currentPrefs, volumes);
     return triggerBackupDownload(payload);
-  }, [activeVolume.id, audioEnabled, motionShakeEnabled, preferences, themeId, volumes]);
+  }, [activeVolume.id, audioEnabled, hintsSeen, motionShakeEnabled, preferences, themeId, volumes]);
 
   const handleImportBackup = useCallback(async (payload: BackupPayloadV1) => {
     await replaceAllData(payload.volumes, payload.preferences);
@@ -345,6 +369,7 @@ export default function App() {
     }
     setAudioEnabled(payload.preferences.audioEnabled);
     setMotionShakeEnabled(payload.preferences.motionShakeEnabled);
+    setHintsSeen(payload.preferences.hintsSeen);
     setVolumeRevision((r) => r + 1);
   }, []);
 
@@ -508,7 +533,17 @@ export default function App() {
     </>
   );
 
-  const footerStatus = hasUnplacedBooks ? (
+  const footerHintText = !hydrated
+    ? null
+    : !snapshot.isDoorOpen && !hintsSeen.shakeOrUnlatch
+      ? '책장을 흔들거나 걸쇠를 열어보세요'
+      : snapshot.isDoorOpen && !hintsSeen.dragOrTapBook
+        ? '책을 끌어 정리하거나 짧게 눌러 기록해 보세요'
+        : null;
+
+  const footerStatus = footerHintText ? (
+    <span className="whitespace-nowrap text-sm font-medium opacity-80">{footerHintText}</span>
+  ) : hasUnplacedBooks ? (
     <span className="text-[15px] font-medium tabular-nums tracking-[0.03em] sm:text-base">
       {snapshot.shelvedCount} / {snapshot.totalCount}
     </span>
