@@ -159,6 +159,10 @@ export default function App() {
 
   useEffect(() => {
     saveLastThemeId(themeId);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', DESK_THEMES[themeId].bg);
+    }
   }, [themeId]);
 
   useEffect(() => {
