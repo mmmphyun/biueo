@@ -450,16 +450,17 @@ function getPawCreaseHex(breed: CatBreedSpec): string {
 }
 
 function traceScallopedRestPaw(ctx: CanvasRenderingContext2D): void {
-  // 3개의 도톰한 발가락 굴곡과 2개의 발가락 골을 가진 솜방망이 실루엣
+  // 실제 고양이 앞발처럼 가운데 2발가락이 길고 양옆 2발가락이 짧게 감싸는 4발가락 솜방망이 실루엣
   ctx.beginPath();
-  ctx.moveTo(14, 24);
-  ctx.bezierCurveTo(14, 11, 26, 7, 38, 7);
-  ctx.bezierCurveTo(50, 7, 62, 11, 62, 24);
-  ctx.bezierCurveTo(67, 30, 67, 39, 60, 43);
-  ctx.bezierCurveTo(55, 46, 49, 45.5, 47, 41.5);
-  ctx.bezierCurveTo(45.5, 47.8, 30.5, 47.8, 29, 41.5);
-  ctx.bezierCurveTo(27, 45.5, 21, 46, 16, 43);
-  ctx.bezierCurveTo(9, 39, 9, 30, 14, 24);
+  ctx.moveTo(16, 22);
+  ctx.bezierCurveTo(16, 11, 26, 8, 38, 8);
+  ctx.bezierCurveTo(50, 8, 60, 11, 60, 22);
+  ctx.bezierCurveTo(68, 27, 69, 36.5, 63, 41.5);
+  ctx.bezierCurveTo(59.5, 44.5, 55, 43.5, 53, 39.5);
+  ctx.bezierCurveTo(52, 47.5, 40.5, 48.2, 38, 42.5);
+  ctx.bezierCurveTo(35.5, 48.2, 24, 47.5, 23, 39.5);
+  ctx.bezierCurveTo(21, 43.5, 16.5, 44.5, 13, 41.5);
+  ctx.bezierCurveTo(7, 36.5, 8, 27, 16, 22);
   ctx.closePath();
 }
 
@@ -490,13 +491,14 @@ function bakeRestPaw(
   traceScallopedRestPaw(ctx);
   ctx.clip();
 
-  // 평면 직사각형 대신 발가락 굴곡을 따라 흐르는 2톤 하단 음영 밴드
+  // 평면 직사각형 대신 4발가락 굴곡을 따라 흐르는 2톤 하단 음영 밴드
   ctx.fillStyle = shadeHex;
   ctx.beginPath();
-  ctx.moveTo(6, 34);
-  ctx.quadraticCurveTo(18, 37, 29, 33.5);
-  ctx.quadraticCurveTo(38, 37.5, 47, 33.5);
-  ctx.quadraticCurveTo(58, 37, 70, 34);
+  ctx.moveTo(6, 35);
+  ctx.quadraticCurveTo(15, 38, 23, 34);
+  ctx.quadraticCurveTo(30.5, 39, 38, 35.5);
+  ctx.quadraticCurveTo(45.5, 39, 53, 34);
+  ctx.quadraticCurveTo(61, 38, 70, 35);
   ctx.lineTo(70, 54);
   ctx.lineTo(6, 54);
   ctx.closePath();
@@ -516,13 +518,15 @@ function bakeRestPaw(
   ctx.restore();
 
   ctx.strokeStyle = getPawCreaseHex(breed);
-  ctx.lineWidth = 2.1;
+  ctx.lineWidth = 1.9;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(29, 41.5);
-  ctx.quadraticCurveTo(28.5, 36.5, 29.8, 32);
-  ctx.moveTo(47, 41.5);
-  ctx.quadraticCurveTo(47.5, 36.5, 46.2, 32);
+  ctx.moveTo(23, 39.5);
+  ctx.quadraticCurveTo(23.5, 34.5, 25.2, 30.2);
+  ctx.moveTo(38, 42.5);
+  ctx.quadraticCurveTo(38, 36.5, 38, 31.2);
+  ctx.moveTo(53, 39.5);
+  ctx.quadraticCurveTo(52.5, 34.5, 50.8, 30.2);
   ctx.stroke();
 
   applyChalkGrainMasked(canvas, chalkTile, 0.34);
