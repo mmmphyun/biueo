@@ -22,11 +22,23 @@ import type {
   ShelfEngineCallbacks,
   ShelfEngineController,
   ShelfEngineSnapshot,
+  ShelfSlotPlacement,
   ShelfState,
   ShelfVolume,
   UserPreferences,
   VisualTuningParams,
 } from '../../types/contracts';
+import {
+  buildKeyboardInsertionPreview,
+  describeBookForAria,
+  describeGrabTargetForAria,
+  findInitialGrabTarget,
+  pickInitialFocusBookId,
+  stepBrowseFocus,
+  stepGrabTarget,
+  type KeyboardDirection,
+  type KeyboardGrabTarget,
+} from './accessibility/keyboardNav';
 import {
   computeBookDimensions,
   computeBookSlotNormX,
@@ -96,6 +108,15 @@ interface ActivePointerDrag {
   velY: number;
 }
 
+interface ActiveKeyboardGrab {
+  readonly bookId: string;
+  readonly originPlacement: ShelfSlotPlacement | null;
+  readonly originX: number;
+  readonly originY: number;
+  readonly originAngle: number;
+  target: KeyboardGrabTarget | null;
+}
+
 export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineController {
   let canvas: HTMLCanvasElement | null = null;
   let volume: ShelfVolume | null = null;
@@ -119,6 +140,8 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
   let latchHovered = false;
   let activeDrag: ActivePointerDrag | null = null;
   let insertionPreview: InsertionPreview | null = null;
+  let keyboardFocusedBookId: string | null = null;
+  let keyboardGrab: ActiveKeyboardGrab | null = null;
 
   const foley = createFoleySynth();
 
@@ -166,6 +189,33 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
       window.clearTimeout(idleCueTimeoutId);
       idleCueTimeoutId = null;
     }
+  };
+
+  const announce = (message: string) => {
+    callbacks.onAnnounce?.(message);
+  };
+
+  const clearKeyboardFocus = (cancelGrab = true) => {
+    if (cancelGrab && keyboardGrab && volume && layout) {
+      const grabbedBook = volume.books.find((b) => b.id === keyboardGrab!.bookId);
+      const pose = poses.get(keyboardGrab.bookId);
+      if (grabbedBook) {
+        grabbedBook.placement = keyboardGrab.originPlacement
+          ? { ...keyboardGrab.originPlacement }
+          : null;
+      }
+      if (pose) {
+        pose.targetX = keyboardGrab.originX;
+        pose.targetY = keyboardGrab.originY;
+        pose.targetAngle = keyboardGrab.originAngle;
+        pose.targetScale = 1;
+      }
+      keyboardGrab = null;
+      insertionPreview = null;
+      syncTargetsFromPlacements(volume.books, poses, layout, null, null);
+      refreshDrawOrder();
+    }
+    keyboardFocusedBookId = null;
   };
 
   const cloneBooksForCommit = (): BookModel[] => {
@@ -247,7 +297,9 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
           const sx = nextLayout.viewportW / prevLayout.viewportW;
           const sy = nextLayout.viewportH / prevLayout.viewportH;
           if (sx !== 1 || sy !== 1) {
-            const draggedId = activeDrag?.isDraggingBook ? activeDrag.bookId : null;
+            const draggedId = activeDrag?.isDraggingBook
+        ? activeDrag.bookId
+        : (keyboardGrab?.bookId ?? null);
             for (const book of volume.books) {
               if (book.placement !== null || book.id === draggedId) continue;
               const pose = poses.get(book.id);
@@ -332,6 +384,41 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
     ctx.restore();
   };
 
+  const drawBookFocusRing = (
+    ctx: CanvasRenderingContext2D,
+    pose: KinematicBookPose,
+    isGrabbed: boolean
+  ) => {
+    const liftY = isGrabbed ? 0 : -2;
+    const scale = pose.scale * (isGrabbed ? 1.05 : 1.02);
+    const pad = 3.5;
+    const w = pose.widthPx + pad * 2;
+    const h = pose.heightPx + pad * 2;
+
+    ctx.save();
+    ctx.translate(pose.x, pose.y + liftY);
+    ctx.rotate(pose.angle);
+    ctx.scale(scale, scale);
+
+    // 8종 라이트/다크 테마와 9색 책등 모두에서 >= 3:1 대비를 유지하는 이중 고대비 링
+    ctx.beginPath();
+    ctx.roundRect(-w * 0.5, -h * 0.5, w, h, 4);
+    ctx.strokeStyle = '#181E22';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([]);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.roundRect(-w * 0.5, -h * 0.5, w, h, 4);
+    ctx.strokeStyle = '#FFFDF7';
+    ctx.lineWidth = 2;
+    if (isGrabbed) {
+      ctx.setLineDash([5, 3]);
+    }
+    ctx.stroke();
+    ctx.restore();
+  };
+
   const drawFrame = () => {
     if (!canvas || !layout || !shelfSprites || !tiles || !volume) return;
     const ctx = canvas.getContext('2d');
@@ -388,7 +475,7 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
     );
 
     // 드래그 중 유효 슬롯 하이라이트
-    if (insertionPreview && activeDrag?.isDraggingBook) {
+    if (insertionPreview && (activeDrag?.isDraggingBook || keyboardGrab !== null)) {
       const hr = insertionPreview.highlightRect;
       ctx.save();
       ctx.fillStyle = 'rgba(255, 250, 238, 0.56)';
@@ -444,7 +531,9 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
     } else {
       const shelvedIds: string[] = [];
       const deskIds: string[] = [];
-      const draggedId = activeDrag?.isDraggingBook ? activeDrag.bookId : null;
+      const draggedId = activeDrag?.isDraggingBook
+        ? activeDrag.bookId
+        : (keyboardGrab?.bookId ?? null);
 
       for (const book of volume.books) {
         if (book.id === draggedId) continue;
@@ -458,14 +547,19 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
       for (const id of shelvedIds) {
         const pose = poses.get(id);
         if (!pose) continue;
+        const isKbdFocus =
+          shelfState === 'OPEN_TIDYING' && keyboardFocusedBookId === id && draggedId !== id;
         drawBookPose(
           ctx,
           pose,
           true,
-          shelfState === 'OPEN_TIDYING' && hoveredBookId === id,
+          shelfState === 'OPEN_TIDYING' && (hoveredBookId === id || isKbdFocus),
           false,
           theme.shadow
         );
+        if (isKbdFocus) {
+          drawBookFocusRing(ctx, pose, false);
+        }
       }
 
       const isDoorOpen = shelfState === 'OPEN_TIDYING' || shelfState === 'BOOK_OPEN_MODAL';
@@ -500,20 +594,28 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
       for (const id of deskIds) {
         const pose = poses.get(id);
         if (!pose) continue;
+        const isKbdFocus =
+          shelfState === 'OPEN_TIDYING' && keyboardFocusedBookId === id && draggedId !== id;
         drawBookPose(
           ctx,
           pose,
           false,
-          shelfState === 'OPEN_TIDYING' && hoveredBookId === id,
+          shelfState === 'OPEN_TIDYING' && (hoveredBookId === id || isKbdFocus),
           false,
           theme.shadow
         );
+        if (isKbdFocus) {
+          drawBookFocusRing(ctx, pose, false);
+        }
       }
 
       if (draggedId) {
         const pose = poses.get(draggedId);
         if (pose) {
           drawBookPose(ctx, pose, false, false, true, theme.shadow);
+          if (keyboardGrab?.bookId === draggedId) {
+            drawBookFocusRing(ctx, pose, true);
+          }
         }
       }
 
@@ -706,7 +808,9 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
         pose.targetScale = 1;
       }
 
-      const draggedId = activeDrag?.isDraggingBook ? activeDrag.bookId : null;
+      const draggedId = activeDrag?.isDraggingBook
+        ? activeDrag.bookId
+        : (keyboardGrab?.bookId ?? null);
       const freeKinematicPoses = new Map<string, KinematicBookPose>();
       for (const [bookId, pose] of poses) {
         if (!chaosWorld.hasBody(bookId)) {
@@ -730,11 +834,14 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
         keepAnimating = true;
       }
     } else if (shelfState === 'OPEN_TIDYING' || shelfState === 'LOCKED_NEAT') {
+      const activeLiftedId = activeDrag?.isDraggingBook
+        ? activeDrag.bookId
+        : (keyboardGrab?.bookId ?? null);
       const moving = stepKinematics(
         poses,
         dtSec,
         reduced,
-        activeDrag?.isDraggingBook ? activeDrag.bookId : null
+        activeLiftedId
       );
       if (moving) keepAnimating = true;
     }
@@ -849,6 +956,7 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
       }
       refreshDrawOrder();
       emitSnapshot();
+      announce('유리문을 열었습니다. 방향키로 책을 고르고 Space로 집을 수 있습니다.');
       requestRedraw();
       return;
     }
@@ -961,11 +1069,13 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
       shelfState = 'OPEN_TIDYING';
       callbacks.onShelfCommit(cloneBooksForCommit());
       emitSnapshot();
+      announce('유리문을 열었습니다. 책이 책상으로 쏟아졌습니다. 방향키로 책을 고르고 Space로 집을 수 있습니다.');
       requestRedraw();
       return;
     }
 
     if (shelfState === 'OPEN_TIDYING') {
+      clearKeyboardFocus(true);
       const hasUnplaced = volume.books.some((b) => b.placement === null);
 
       isSpillingToDesk = false;
@@ -999,6 +1109,7 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
 
       callbacks.onShelfCommit(cloneBooksForCommit());
       emitSnapshot();
+      announce('유리문을 닫았습니다.');
       if (!hasUnplaced) {
         callbacks.onTidyComplete(detectedOrders);
       }
@@ -1138,8 +1249,98 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
     requestRedraw();
   };
 
+  const finalizePlacedBook = (
+    book: BookModel,
+    pose: KinematicBookPose,
+    targetCompIdx: number,
+    insertIndex: number,
+    slotNormX: ReadonlyMap<string, number>,
+    wasAllShelvedBefore: boolean
+  ) => {
+    if (!volume || !layout) return;
+    const beforeLiveKinds = new Set(detectLiveCompartmentOrders(volume.books, targetCompIdx));
+    commitBookPlacement(volume.books, book.id, targetCompIdx, insertIndex, slotNormX);
+    pose.targetScale = 1;
+    insertionPreview = null;
+    syncTargetsFromPlacements(volume.books, poses, layout, null, null);
+    foley.playBookSnap(book.thicknessTier);
+
+    if (!prefersReducedMotion()) {
+      pose.y += 4;
+      pose.scale = 1.04;
+      const placedOrder = book.placement?.orderInCompartment;
+      if (placedOrder !== undefined) {
+        for (const neighbor of volume.books) {
+          if (
+            neighbor.id === book.id ||
+            neighbor.placement?.compartmentIndex !== targetCompIdx
+          ) {
+            continue;
+          }
+          const nPose = poses.get(neighbor.id);
+          if (!nPose) continue;
+          const nOrder = neighbor.placement.orderInCompartment;
+          if (nOrder === placedOrder - 1) {
+            nPose.x -= 2.5;
+            nPose.angle -= 0.03;
+          } else if (nOrder === placedOrder + 1) {
+            nPose.x += 2.5;
+            nPose.angle += 0.03;
+          }
+        }
+      }
+    }
+
+    const afterLiveKinds = detectLiveCompartmentOrders(volume.books, targetCompIdx);
+    if (afterLiveKinds.some((kind) => !beforeLiveKinds.has(kind))) {
+      liveCompartmentPulses = [
+        ...liveCompartmentPulses.filter((p) => p.compartmentIndex !== targetCompIdx),
+        createCompartmentSparklePulse(targetCompIdx, prefersReducedMotion()),
+      ];
+      foley.playCompartmentOrderChime();
+    }
+
+    if (!wasAllShelvedBefore && volume.books.every((b) => b.placement !== null)) {
+      latchWiggleTimer = 0.35;
+      latchGlintTimer = 0.9;
+    }
+  };
+
+  const applyKeyboardGrabPreview = () => {
+    if (!volume || !layout || !keyboardGrab) return;
+    const grabbedBook = volume.books.find((b) => b.id === keyboardGrab!.bookId);
+    const pose = poses.get(keyboardGrab.bookId);
+    if (!grabbedBook || !pose) return;
+
+    if (keyboardGrab.target) {
+      insertionPreview = buildKeyboardInsertionPreview(
+        grabbedBook,
+        keyboardGrab.target,
+        volume.books,
+        layout
+      );
+      if (insertionPreview) {
+        const hr = insertionPreview.highlightRect;
+        pose.targetX = hr.x + hr.w * 0.5;
+        pose.targetY = hr.y + hr.h * 0.5 - 10;
+        pose.targetAngle = 0;
+        pose.targetScale = 1.06;
+      }
+    } else {
+      insertionPreview = null;
+      pose.targetX = keyboardGrab.originX;
+      pose.targetY = keyboardGrab.originY - 12;
+      pose.targetAngle = 0;
+      pose.targetScale = 1.06;
+    }
+
+    syncTargetsFromPlacements(volume.books, poses, layout, keyboardGrab.bookId, insertionPreview);
+    refreshDrawOrder(keyboardGrab.bookId);
+  };
+
   const handlePointerDown = (e: PointerEvent) => {
     if (!canvas || !layout || !volume) return;
+    clearKeyboardFocus(true);
     markUserInteracted();
     foley.unlock();
     const rect = canvas.getBoundingClientRect();
@@ -1402,56 +1603,14 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
       const book = volume.books.find((b) => b.id === drag.bookId);
       if (pose && book) {
         if (insertionPreview) {
-          const targetCompIdx = insertionPreview.compartmentIndex;
-          const beforeLiveKinds = new Set(
-            detectLiveCompartmentOrders(volume.books, targetCompIdx)
-          );
-          commitBookPlacement(
-            volume.books,
-            drag.bookId,
-            targetCompIdx,
+          finalizePlacedBook(
+            book,
+            pose,
+            insertionPreview.compartmentIndex,
             insertionPreview.insertIndex,
-            insertionPreview.slotNormX
+            insertionPreview.slotNormX,
+            wasAllShelvedBefore
           );
-          pose.targetScale = 1;
-          insertionPreview = null;
-          syncTargetsFromPlacements(volume.books, poses, layout, null, null);
-          foley.playBookSnap(book.thicknessTier);
-
-          if (!prefersReducedMotion()) {
-            pose.y += 4;
-            pose.scale = 1.04;
-            const placedOrder = book.placement?.orderInCompartment;
-            if (placedOrder !== undefined) {
-              for (const neighbor of volume.books) {
-                if (
-                  neighbor.id === book.id ||
-                  neighbor.placement?.compartmentIndex !== targetCompIdx
-                ) {
-                  continue;
-                }
-                const nPose = poses.get(neighbor.id);
-                if (!nPose) continue;
-                const nOrder = neighbor.placement.orderInCompartment;
-                if (nOrder === placedOrder - 1) {
-                  nPose.x -= 2.5;
-                  nPose.angle -= 0.03;
-                } else if (nOrder === placedOrder + 1) {
-                  nPose.x += 2.5;
-                  nPose.angle += 0.03;
-                }
-              }
-            }
-          }
-
-          const afterLiveKinds = detectLiveCompartmentOrders(volume.books, targetCompIdx);
-          if (afterLiveKinds.some((kind) => !beforeLiveKinds.has(kind))) {
-            liveCompartmentPulses = [
-              ...liveCompartmentPulses.filter((p) => p.compartmentIndex !== targetCompIdx),
-              createCompartmentSparklePulse(targetCompIdx, prefersReducedMotion()),
-            ];
-            foley.playCompartmentOrderChime();
-          }
         } else {
           // 칸 밖이나 꽉 찬 칸 위에서 놓으면 현재 위치에서 중력을 받아 데스크로 떨어진다.
           commitBookPlacement(volume.books, drag.bookId, null);
@@ -1493,12 +1652,32 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
     }
   };
 
+  const mapKeyCodeToDirection = (code: string): KeyboardDirection | null => {
+    switch (code) {
+      case 'ArrowLeft':
+        return 'left';
+      case 'ArrowRight':
+        return 'right';
+      case 'ArrowUp':
+        return 'up';
+      case 'ArrowDown':
+        return 'down';
+      case 'Home':
+        return 'home';
+      case 'End':
+        return 'end';
+      default:
+        return null;
+    }
+  };
+
   const handleKeyDown = (e: KeyboardEvent) => {
-    const tag = (e.target as HTMLElement | null)?.tagName;
+    const targetEl = e.target as HTMLElement | null;
+    const tag = targetEl?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON' || tag === 'SELECT' || tag === 'A') {
       return;
     }
-    if (document.querySelector('dialog[open]')) return;
+    if (targetEl?.closest('dialog') || document.querySelector('dialog[open]')) return;
 
     if (e.code === 'Enter') {
       e.preventDefault();
@@ -1506,6 +1685,188 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
       foley.unlock();
       toggleDoor();
       return;
+    }
+
+    if (shelfState === 'OPEN_TIDYING' && volume && layout && activeDrag === null) {
+      const dir = mapKeyCodeToDirection(e.code);
+      if (dir) {
+        e.preventDefault();
+        markUserInteracted();
+        foley.unlock();
+
+        if (keyboardGrab) {
+          const grabbedBook = volume.books.find((b) => b.id === keyboardGrab!.bookId);
+          if (!grabbedBook) return;
+          const nextTarget = stepGrabTarget(
+            keyboardGrab.target,
+            dir,
+            grabbedBook,
+            volume.books,
+            layout
+          );
+          if (nextTarget) {
+            keyboardGrab.target = nextTarget;
+            applyKeyboardGrabPreview();
+            foley.playSlotTick();
+            announce(describeGrabTargetForAria(nextTarget, layout));
+          } else {
+            announce('꽂을 수 있는 빈 칸이 없습니다.');
+          }
+          requestRedraw();
+          return;
+        }
+
+        const nextBookId = keyboardFocusedBookId
+          ? stepBrowseFocus(keyboardFocusedBookId, dir, volume.books, layout, poses)
+          : pickInitialFocusBookId(volume.books, layout, poses);
+        if (nextBookId) {
+          keyboardFocusedBookId = nextBookId;
+          const targetBook = volume.books.find((b) => b.id === nextBookId);
+          if (targetBook) {
+            announce(describeBookForAria(targetBook, layout));
+          }
+          requestRedraw();
+        }
+        return;
+      }
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        markUserInteracted();
+        foley.unlock();
+
+        if (keyboardGrab) {
+          const grabbedBook = volume.books.find((b) => b.id === keyboardGrab!.bookId);
+          const pose = poses.get(keyboardGrab.bookId);
+          if (!grabbedBook || !pose) return;
+          if (insertionPreview) {
+            const wasAllShelvedBefore = volume.books.every((b) => b.placement !== null);
+            const targetDesc = keyboardGrab.target
+              ? describeGrabTargetForAria(keyboardGrab.target, layout)
+              : '책장';
+            const placedCompIdx = insertionPreview.compartmentIndex;
+            const placedInsertIdx = insertionPreview.insertIndex;
+            const placedNormX = insertionPreview.slotNormX;
+            keyboardGrab = null;
+            finalizePlacedBook(
+              grabbedBook,
+              pose,
+              placedCompIdx,
+              placedInsertIdx,
+              placedNormX,
+              wasAllShelvedBefore
+            );
+            refreshDrawOrder();
+            keyboardFocusedBookId = grabbedBook.id;
+            callbacks.onShelfCommit(cloneBooksForCommit());
+            emitSnapshot();
+            announce(`${targetDesc}에 책을 꽂았습니다.`);
+            requestRedraw();
+          } else {
+            announce('꽂을 빈 자리가 없습니다. Backspace로 책상에 두거나 Esc로 취소하세요.');
+          }
+          return;
+        }
+
+        const focusId =
+          keyboardFocusedBookId ?? pickInitialFocusBookId(volume.books, layout, poses);
+        if (!focusId) return;
+        const book = volume.books.find((b) => b.id === focusId);
+        const pose = poses.get(focusId);
+        if (!book || !pose) return;
+
+        keyboardFocusedBookId = focusId;
+        chaosWorld?.removeBody(focusId);
+        if (book.placement) {
+          const compIdx = book.placement.compartmentIndex;
+          const compBooks = volume.books.filter(
+            (b) => b.placement?.compartmentIndex === compIdx
+          );
+          if (compBooks.some((b) => typeof b.placement?.normX !== 'number')) {
+            const resolved = computeBookSlotNormX(compBooks);
+            for (const b of compBooks) {
+              const nx = resolved.get(b.id);
+              if (b.placement && nx !== undefined && typeof b.placement.normX !== 'number') {
+                b.placement.normX = nx;
+              }
+            }
+          }
+        }
+
+        const originPlacement = book.placement ? { ...book.placement } : null;
+        const initialTarget = findInitialGrabTarget(book, volume.books, layout);
+        keyboardGrab = {
+          bookId: focusId,
+          originPlacement,
+          originX: pose.x,
+          originY: pose.y,
+          originAngle: pose.angle,
+          target: initialTarget,
+        };
+        foley.playBookPickup();
+        applyKeyboardGrabPreview();
+
+        const bookLabel = describeBookForAria(book, layout);
+        if (initialTarget) {
+          announce(
+            `${bookLabel}을 집었습니다. 목표 ${describeGrabTargetForAria(initialTarget, layout)}`
+          );
+        } else {
+          announce(`${bookLabel}을 집었습니다. 빈 칸이 없어 Backspace로 책상에 둘 수 있습니다.`);
+        }
+        requestRedraw();
+        return;
+      }
+
+      if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.altKey && !keyboardGrab) {
+        if (!keyboardFocusedBookId) return;
+        e.preventDefault();
+        markUserInteracted();
+        foley.unlock();
+        foley.playPageFlip();
+        canvas?.focus({ preventScroll: true });
+        callbacks.onBookTap(keyboardFocusedBookId);
+        return;
+      }
+
+      if ((e.code === 'Backspace' || e.code === 'Delete') && keyboardGrab) {
+        e.preventDefault();
+        markUserInteracted();
+        foley.unlock();
+        const grabbedBook = volume.books.find((b) => b.id === keyboardGrab!.bookId);
+        const pose = poses.get(keyboardGrab.bookId);
+        keyboardGrab = null;
+        insertionPreview = null;
+        if (grabbedBook && pose) {
+          commitBookPlacement(volume.books, grabbedBook.id, null);
+          syncTargetsFromPlacements(volume.books, poses, layout, grabbedBook.id, null);
+          dropBookToDesk(grabbedBook, pose, 0, 0);
+          refreshDrawOrder();
+          keyboardFocusedBookId = grabbedBook.id;
+          callbacks.onShelfCommit(cloneBooksForCommit());
+          emitSnapshot();
+          announce('책을 책상에 내려놓았습니다.');
+          requestRedraw();
+        }
+        return;
+      }
+
+      if (e.code === 'Escape') {
+        if (keyboardGrab) {
+          e.preventDefault();
+          const keepId = keyboardGrab.bookId;
+          clearKeyboardFocus(true);
+          keyboardFocusedBookId = keepId;
+          announce('책 이동을 취소했습니다.');
+          requestRedraw();
+        } else if (keyboardFocusedBookId) {
+          e.preventDefault();
+          keyboardFocusedBookId = null;
+          announce('책 선택을 해제했습니다.');
+          requestRedraw();
+        }
+        return;
+      }
     }
 
     if (e.code !== 'Space') return;
@@ -1518,6 +1879,34 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
       spaceHeld = true;
       spacePulseTimerMs = 0;
       triggerShake(0.75);
+    }
+  };
+
+  const handleCanvasFocus = () => {
+    if (!canvas || !volume || !layout) return;
+    if (shelfState !== 'OPEN_TIDYING') return;
+    if (!canvas.matches(':focus-visible')) return;
+    if (keyboardFocusedBookId || keyboardGrab) return;
+
+    const initialId = pickInitialFocusBookId(volume.books, layout, poses);
+    if (!initialId) return;
+    keyboardFocusedBookId = initialId;
+    const book = volume.books.find((b) => b.id === initialId);
+    if (book) {
+      announce(
+        `${describeBookForAria(book, layout)}. 방향키로 이동, Space로 집기, M으로 메모를 열 수 있습니다.`
+      );
+    }
+    requestRedraw();
+  };
+
+  const handleCanvasBlur = () => {
+    if (document.querySelector('dialog[open]') || pendingBookTapTimeoutId !== null) {
+      return;
+    }
+    if (keyboardFocusedBookId || keyboardGrab) {
+      clearKeyboardFocus(true);
+      requestRedraw();
     }
   };
 
@@ -1601,6 +1990,8 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
     targetCanvas.addEventListener('pointerup', handlePointerUpOrCancel);
     targetCanvas.addEventListener('pointercancel', handlePointerUpOrCancel);
     targetCanvas.addEventListener('pointerleave', handlePointerLeave);
+    targetCanvas.addEventListener('focus', handleCanvasFocus);
+    targetCanvas.addEventListener('blur', handleCanvasBlur);
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     window.addEventListener('devicemotion', handleDeviceMotion);
@@ -1639,10 +2030,14 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
       canvas.removeEventListener('pointerup', handlePointerUpOrCancel);
       canvas.removeEventListener('pointercancel', handlePointerUpOrCancel);
       canvas.removeEventListener('pointerleave', handlePointerLeave);
+      canvas.removeEventListener('focus', handleCanvasFocus);
+      canvas.removeEventListener('blur', handleCanvasBlur);
     }
     window.removeEventListener('keydown', handleKeyDown);
     window.removeEventListener('keyup', handleKeyUp);
     window.removeEventListener('devicemotion', handleDeviceMotion);
+    keyboardFocusedBookId = null;
+    keyboardGrab = null;
     isSpillingToDesk = false;
     activeCelebration = null;
     liveCompartmentPulses = [];
@@ -1701,6 +2096,8 @@ export function createShelfEngine(callbacks: ShelfEngineCallbacks): ShelfEngineC
     activeDrag = null;
     insertionPreview = null;
     hoveredBookId = null;
+    keyboardFocusedBookId = null;
+    keyboardGrab = null;
 
     volume = {
       ...nextVolume,

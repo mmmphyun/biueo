@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CanvasStageShell } from '../../../shared/ui/CanvasStageShell';
 import type {
   BookModel,
@@ -40,6 +40,8 @@ export function ShelfStage({
 }: ShelfStageProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const mountedVolumeKeyRef = useRef<string>(`${volume.id}:${volumeRevision}`);
+  const announceSeqRef = useRef(0);
+  const [liveAnnouncement, setLiveAnnouncement] = useState('');
 
   const callbacksRef = useRef({
     onStateChange,
@@ -63,6 +65,12 @@ export function ShelfStage({
       onBookTap: (id) => callbacksRef.current.onBookTap(id),
       onShelfCommit: (books) => callbacksRef.current.onShelfCommit(books),
       onTidyComplete: (orders) => callbacksRef.current.onTidyComplete(orders),
+      onAnnounce: (message) => {
+        // 동일 문구가 연속으로 와도 스크린리더 라이브 리전이 다시 읽도록 비가시 문자를 번갈아 붙인다.
+        announceSeqRef.current += 1;
+        const suffix = announceSeqRef.current % 2 === 0 ? '' : '\u200B';
+        setLiveAnnouncement(`${message}${suffix}`);
+      },
     });
 
     controllerRef.current = engine;
@@ -111,10 +119,20 @@ export function ShelfStage({
 
   return (
     <CanvasStageShell onPauseChange={handlePauseChange}>
+      <p id="shelf-kbd-instructions" className="sr-only">
+        유리문이 닫혀 있을 때 Space로 책장을 흔들고 Enter로 문을 엽니다. 문이 열리면 방향키로 책을 고르고 Space로 집거나 꽂으며, M으로 메모를 열고 Backspace로 책상에 내려놓습니다.
+      </p>
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {liveAnnouncement}
+      </div>
       <canvas
         ref={canvasRef}
-        aria-label="생각을 비우는 원목 책장 인터랙티브 캔버스"
-        className="block h-full w-full select-none"
+        tabIndex={0}
+        role="application"
+        aria-roledescription="인터랙티브 책장"
+        aria-label="생각을 비우는 원목 책장"
+        aria-describedby="shelf-kbd-instructions"
+        className="shelf-canvas-focus block h-full w-full select-none"
       />
     </CanvasStageShell>
   );

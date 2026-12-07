@@ -145,6 +145,7 @@ export interface ShelfEngineCallbacks {
   onBookTap: (bookId: string) => void;
   onShelfCommit: (books: BookModel[]) => void;
   onTidyComplete: (orders: DetectedOrder[]) => void;
+  onAnnounce?: (message: string) => void;
 }
 
 export interface ShelfEngineController {

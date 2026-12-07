@@ -353,22 +353,38 @@ export function HelpDialog({
             <h2 className="font-semibold" style={{ color: theme.dockInk }}>
               키보드 단축키
             </h2>
-            <dl className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <dl className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-x-6">
               <div className="flex items-center justify-between gap-2">
                 <dt style={{ color: theme.dockMuted }}>책장 흔들기</dt>
-                <dd className="font-medium">Space 길게 누르기</dd>
+                <dd className="whitespace-nowrap font-medium">Space 길게 누르기</dd>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <dt style={{ color: theme.dockMuted }}>유리문 열기·닫기</dt>
-                <dd className="font-medium">Enter</dd>
+                <dd className="whitespace-nowrap font-medium">Enter</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt style={{ color: theme.dockMuted }}>책 고르기·옮기기</dt>
+                <dd className="whitespace-nowrap font-medium">방향키</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt style={{ color: theme.dockMuted }}>책 집기·꽂기</dt>
+                <dd className="whitespace-nowrap font-medium">Space</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt style={{ color: theme.dockMuted }}>메모 열기</dt>
+                <dd className="whitespace-nowrap font-medium">M</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt style={{ color: theme.dockMuted }}>책상에 내려놓기</dt>
+                <dd className="whitespace-nowrap font-medium">Backspace</dd>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <dt style={{ color: theme.dockMuted }}>메모 즉시 저장</dt>
-                <dd className="font-medium">Ctrl / Cmd + Enter</dd>
+                <dd className="whitespace-nowrap font-medium">Ctrl / Cmd + Enter</dd>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <dt style={{ color: theme.dockMuted }}>창 닫기</dt>
-                <dd className="font-medium">Esc</dd>
+                <dt style={{ color: theme.dockMuted }}>취소·창 닫기</dt>
+                <dd className="whitespace-nowrap font-medium">Esc</dd>
               </div>
             </dl>
           </div>
@@ -443,7 +459,9 @@ export function HelpDialog({
         <div className="space-y-5 pt-5 text-sm leading-relaxed">
           <p className="text-[15px] leading-[1.65]">
             책 배치와 메모는 지금 쓰는 브라우저 안에만 저장돼요. 브라우저 데이터를 지우면 기록도 같이
-            없어지니, 남겨두고 싶은 글이 쌓이면 가끔 JSON 파일로 백업해 두세요.
+            없어지니, 남겨두고 싶은 글이 쌓이면 가끔 JSON 파일로 백업해 두세요. 홈 화면에
+            추가해 두면 인터넷이 끊긴 곳에서도 열리고, 아이폰 Safari의 자동 데이터 정리도 덜
+            받아요.
           </p>
 
           {/* 저장소 상태 카드 */}

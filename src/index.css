@@ -42,6 +42,11 @@ body,
   outline-offset: 3px;
 }
 
+.shelf-canvas-focus:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+
 .biueo-btn {
   min-height: 40px;
   font-size: 0.875rem;
@@ -154,5 +159,10 @@ dialog::backdrop {
     forced-color-adjust: none;
     border: 1px solid ButtonText;
     box-shadow: none !important;
+  }
+
+  .shelf-canvas-focus:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -4px;
   }
 }
