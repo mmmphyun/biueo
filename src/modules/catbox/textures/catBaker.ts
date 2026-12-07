@@ -441,45 +441,91 @@ function bakePawUnderside(
   return canvas;
 }
 
+function getPawCreaseHex(breed: CatBreedSpec): string {
+  if (breed.id === 'black') return '#6D7684';
+  if (breed.coatPattern === 'seal_point') return '#32241E';
+  if (breed.id === 'russian_blue') return '#52606E';
+  if (breed.coatPattern === 'tabby_cream') return '#C29F74';
+  return '#C3B4A2';
+}
+
+function traceScallopedRestPaw(ctx: CanvasRenderingContext2D): void {
+  // 3개의 도톰한 발가락 굴곡과 2개의 발가락 골을 가진 솜방망이 실루엣
+  ctx.beginPath();
+  ctx.moveTo(14, 24);
+  ctx.bezierCurveTo(14, 11, 26, 7, 38, 7);
+  ctx.bezierCurveTo(50, 7, 62, 11, 62, 24);
+  ctx.bezierCurveTo(67, 30, 67, 39, 60, 43);
+  ctx.bezierCurveTo(55, 46, 49, 45.5, 47, 41.5);
+  ctx.bezierCurveTo(45.5, 47.8, 30.5, 47.8, 29, 41.5);
+  ctx.bezierCurveTo(27, 45.5, 21, 46, 16, 43);
+  ctx.bezierCurveTo(9, 39, 9, 30, 14, 24);
+  ctx.closePath();
+}
+
 function bakeRestPaw(
   breed: CatBreedSpec,
   chalkTile: HTMLCanvasElement,
   dpr: number
 ): HTMLCanvasElement {
-  const W = 72;
-  const H = 50;
+  const W = 76;
+  const H = 54;
   const [canvas, ctx] = createScaledCanvas(W, H, dpr);
-  const furHex =
-    breed.coatPattern === 'seal_point'
-      ? '#5B463C'
-      : breed.mittenHex ?? breed.pawBaseHex;
   const shadeHex =
-    breed.coatPattern === 'seal_point' ? '#43332C' : breed.pawShadeHex;
+    breed.coatPattern === 'seal_point' ? '#3B2C25' : breed.pawShadeHex;
 
-  ctx.fillStyle = furHex;
-  ctx.beginPath();
-  ctx.ellipse(36, 26, 28, 18, 0, 0, Math.PI * 2);
+  traceScallopedRestPaw(ctx);
+  if (breed.coatPattern === 'seal_point') {
+    const grad = ctx.createLinearGradient(0, 7, 0, 48);
+    grad.addColorStop(0, '#B89F8B');
+    grad.addColorStop(0.45, '#5E483E');
+    grad.addColorStop(1, '#46352E');
+    ctx.fillStyle = grad;
+  } else {
+    ctx.fillStyle = breed.mittenHex ?? breed.pawBaseHex;
+  }
   ctx.fill();
 
   ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(36, 26, 28, 18, 0, 0, Math.PI * 2);
+  traceScallopedRestPaw(ctx);
   ctx.clip();
+
+  // 평면 직사각형 대신 발가락 굴곡을 따라 흐르는 2톤 하단 음영 밴드
   ctx.fillStyle = shadeHex;
-  ctx.fillRect(4, 30, 64, 18);
+  ctx.beginPath();
+  ctx.moveTo(6, 34);
+  ctx.quadraticCurveTo(18, 37, 29, 33.5);
+  ctx.quadraticCurveTo(38, 37.5, 47, 33.5);
+  ctx.quadraticCurveTo(58, 37, 70, 34);
+  ctx.lineTo(70, 54);
+  ctx.lineTo(6, 54);
+  ctx.closePath();
+  ctx.fill();
+
+  if (!breed.mittenHex && breed.stripeHex) {
+    ctx.strokeStyle = breed.stripeHex;
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(26, 14);
+    ctx.quadraticCurveTo(38, 12.5, 50, 14);
+    ctx.moveTo(29, 20);
+    ctx.quadraticCurveTo(38, 18.8, 47, 20);
+    ctx.stroke();
+  }
   ctx.restore();
 
-  ctx.strokeStyle = breed.coatPattern === 'solid' && breed.id === 'black' ? '#6D7684' : '#C3B5A4';
-  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = getPawCreaseHex(breed);
+  ctx.lineWidth = 2.1;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(27, 29);
-  ctx.quadraticCurveTo(27, 36, 28, 41);
-  ctx.moveTo(45, 29);
-  ctx.quadraticCurveTo(45, 36, 44, 41);
+  ctx.moveTo(29, 41.5);
+  ctx.quadraticCurveTo(28.5, 36.5, 29.8, 32);
+  ctx.moveTo(47, 41.5);
+  ctx.quadraticCurveTo(47.5, 36.5, 46.2, 32);
   ctx.stroke();
 
-  applyChalkGrainMasked(canvas, chalkTile, 0.32);
+  applyChalkGrainMasked(canvas, chalkTile, 0.34);
   return canvas;
 }
 
@@ -515,6 +561,7 @@ export function bakeCatSprites(
 
 /**
  * 실시간 시선 이동, 동공 확장, Slow Blink 및 잠듦 눈꺼풀을 머리 좌표계 위에 그린다.
+ * 눈꺼풀은 headBaseCanvas를 가리는 클리핑 아퍼처로 처리해 품종별 털색·얼룩·그레인을 100% 일치시킨다.
  */
 export function drawCatEyes(
   ctx: CanvasRenderingContext2D,
@@ -536,21 +583,47 @@ export function drawCatEyes(
       ? [breed.irisShadeHex, breed.irisShadeHex]
       : [breed.irisShadeHex.left, breed.irisShadeHex.right];
 
-  if (eyelidClose < 0.94) {
-    fillPathSpecs(ctx, CAT_SKELETON.head.iris, irisColors);
-    fillPathSpecs(ctx, CAT_SKELETON.head.irisShade, irisShadeColors);
+  const closeT = Math.max(0, Math.min(1, eyelidClose));
+  const u = Math.min(1, closeT / 0.86);
 
-    const gx = gazeX * 10;
-    const gy = gazeY * 8;
-    const eyeCenters: readonly [number, number][] = [
-      [227, 339],
-      [403, 339],
-    ];
+  const eyeBounds = [
+    { cx: 224, rx: 66 },
+    { cx: 405, rx: 66 },
+  ];
+  const eyeCenters: readonly [number, number][] = [
+    [227, 339],
+    [403, 339],
+  ];
 
-    for (let i = 0; i < 2; i += 1) {
+  const halfWTaper = 26 * u * u;
+  const upperEdgeY = 264 + (344 - 264) * u;
+  const upperCtrlY = 260 + (366 - 260) * u;
+  const lowerEdgeY = 416 + (344 - 416) * u;
+  const lowerCtrlY = 420 + (366 - 420) * u;
+  const gx = gazeX * 10;
+  const gy = gazeY * 8;
+
+  for (let i = 0; i < 2; i += 1) {
+    const b = eyeBounds[i];
+    const halfW = b.rx - halfWTaper;
+    const [ex, ey] = eyeCenters[i];
+    const irisPath = new Path2D(CAT_SKELETON.head.iris[i].d);
+
+    if (u < 0.96) {
       ctx.save();
-      ctx.clip(new Path2D(CAT_SKELETON.head.iris[i].d));
-      const [ex, ey] = eyeCenters[i];
+      ctx.clip(irisPath);
+      ctx.beginPath();
+      ctx.moveTo(b.cx - halfW, upperEdgeY);
+      ctx.quadraticCurveTo(b.cx, upperCtrlY, b.cx + halfW, upperEdgeY);
+      ctx.lineTo(b.cx + halfW, lowerEdgeY);
+      ctx.quadraticCurveTo(b.cx, lowerCtrlY, b.cx - halfW, lowerEdgeY);
+      ctx.closePath();
+      ctx.clip();
+
+      fillPathSpecs(ctx, [CAT_SKELETON.head.iris[i]], irisColors[i]);
+      fillPathSpecs(ctx, [CAT_SKELETON.head.irisShade[i]], irisShadeColors[i]);
+
+      ctx.save();
       ctx.translate(ex + gx, ey + gy);
       ctx.scale(pupilScale, pupilScale);
       ctx.translate(-ex, -ey);
@@ -561,37 +634,34 @@ export function drawCatEyes(
         '#FFF9EE'
       );
       ctx.restore();
-    }
-  }
-
-  // 눈꺼풀 감김 (Slow Blink / 수면)
-  if (eyelidClose > 0.03) {
-    const lidHex = breed.coatPattern === 'seal_point' ? '#584339' : breed.baseHex;
-    const eyeBounds = [
-      { cx: 224, top: 271, bottom: 409, rx: 60 },
-      { cx: 405, top: 271, bottom: 409, rx: 62 },
-    ];
-    for (let i = 0; i < 2; i += 1) {
-      const b = eyeBounds[i];
-      ctx.save();
-      ctx.clip(new Path2D(CAT_SKELETON.head.iris[i].d));
-      const coverH = (b.bottom - b.top) * Math.min(1, eyelidClose);
-      ctx.fillStyle = lidHex;
-      ctx.fillRect(b.cx - b.rx, b.top, b.rx * 2, coverH);
       ctx.restore();
+    }
 
-      if (eyelidClose > 0.72) {
-        ctx.save();
-        ctx.strokeStyle = breed.mouthHex;
-        ctx.lineWidth = 4.5;
-        ctx.lineCap = 'round';
-        ctx.globalAlpha = Math.min(1, (eyelidClose - 0.72) * 3.5);
-        ctx.beginPath();
-        ctx.moveTo(b.cx - 38, 344);
-        ctx.quadraticCurveTo(b.cx, 366, b.cx + 38, 344);
-        ctx.stroke();
-        ctx.restore();
-      }
+    if (u > 0.06 && u < 0.96) {
+      ctx.save();
+      ctx.clip(irisPath);
+      ctx.strokeStyle = breed.mouthHex;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.28 * Math.sin(u * Math.PI);
+      ctx.beginPath();
+      ctx.moveTo(b.cx - halfW, upperEdgeY);
+      ctx.quadraticCurveTo(b.cx, upperCtrlY, b.cx + halfW, upperEdgeY);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (u >= 0.94) {
+      ctx.save();
+      ctx.strokeStyle = breed.mouthHex;
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = Math.min(1, (u - 0.94) / 0.06);
+      ctx.beginPath();
+      ctx.moveTo(b.cx - 38, upperEdgeY);
+      ctx.quadraticCurveTo(b.cx, upperCtrlY, b.cx + 38, upperEdgeY);
+      ctx.stroke();
+      ctx.restore();
     }
   }
 
@@ -700,23 +770,30 @@ export function drawDynamicCatArm(
     }
   }
 
-  // 3. 타격 끝단 둥근 발(Mitten) 및 발가락 선
+  // 3. 타격 끝단 3-lobe 솜방망이(Mitten) 및 발가락 골
   ctx.save();
   ctx.translate(targetX, targetY);
   ctx.rotate(tangentAngle);
+  const pawRx = thicknessPx * 0.65;
+  const pawRy = thicknessPx * 0.56;
   ctx.fillStyle = pawFurHex;
   ctx.beginPath();
-  ctx.ellipse(2, 0, thicknessPx * 0.62, thicknessPx * 0.54, 0, 0, Math.PI * 2);
+  ctx.moveTo(-pawRx * 0.35, -pawRy * 0.85);
+  ctx.bezierCurveTo(pawRx * 0.15, -pawRy * 1.04, pawRx * 0.72, -pawRy * 0.92, pawRx * 0.78, -pawRy * 0.34);
+  ctx.bezierCurveTo(pawRx * 1.05, -pawRy * 0.18, pawRx * 1.05, pawRy * 0.18, pawRx * 0.78, pawRy * 0.34);
+  ctx.bezierCurveTo(pawRx * 0.72, pawRy * 0.92, pawRx * 0.15, pawRy * 1.04, -pawRx * 0.35, pawRy * 0.85);
+  ctx.bezierCurveTo(-pawRx * 0.78, pawRy * 0.64, -pawRx * 0.78, -pawRy * 0.64, -pawRx * 0.35, -pawRy * 0.85);
+  ctx.closePath();
   ctx.fill();
 
-  ctx.strokeStyle = breed.coatPattern === 'seal_point' ? '#2C221E' : '#BFB2A2';
+  ctx.strokeStyle = getPawCreaseHex(breed);
   ctx.lineWidth = 2;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(thicknessPx * 0.22, -thicknessPx * 0.18);
-  ctx.lineTo(thicknessPx * 0.5, -thicknessPx * 0.14);
-  ctx.moveTo(thicknessPx * 0.22, thicknessPx * 0.18);
-  ctx.lineTo(thicknessPx * 0.5, thicknessPx * 0.14);
+  ctx.moveTo(pawRx * 0.36, -pawRy * 0.28);
+  ctx.quadraticCurveTo(pawRx * 0.58, -pawRy * 0.33, pawRx * 0.78, -pawRy * 0.34);
+  ctx.moveTo(pawRx * 0.36, pawRy * 0.28);
+  ctx.quadraticCurveTo(pawRx * 0.58, pawRy * 0.33, pawRx * 0.78, pawRy * 0.34);
   ctx.stroke();
   ctx.restore();
 
