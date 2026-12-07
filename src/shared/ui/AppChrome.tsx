@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
 import type { DeskColorMode, DeskThemeId } from '../../types/contracts';
+import type { ModuleId } from '../router/moduleRouter';
 import { DESK_THEMES } from '../theme/deskThemes';
 
 interface AppChromeProps {
   readonly themeId: DeskThemeId;
   readonly colorMode: DeskColorMode;
   readonly audioEnabled: boolean;
+  readonly activeModuleId?: ModuleId;
+  readonly onSelectModule?: (moduleId: ModuleId) => void;
   readonly headerSlot?: ReactNode;
   readonly footerStatus?: ReactNode;
   readonly onToggleAudio: () => void;
@@ -18,6 +21,8 @@ export function AppChrome({
   themeId,
   colorMode,
   audioEnabled,
+  activeModuleId = 'bookshelf',
+  onSelectModule,
   headerSlot,
   footerStatus,
   onToggleAudio,
@@ -31,19 +36,49 @@ export function AppChrome({
   return (
     <>
       <header
-        className="pointer-events-none fixed top-3.5 left-4 z-10 sm:top-5 sm:left-6"
+        className="pointer-events-none fixed top-2.5 left-3 z-20 flex items-center gap-2 sm:top-4 sm:left-6 sm:gap-3"
         style={{ color: theme.ink }}
       >
         <h1 className="text-[18px] font-semibold tracking-[-0.03em] sm:text-[19px]">
           비우어
         </h1>
+
+        {onSelectModule && (
+          <nav aria-label="이완 공간 전환" className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+            {(
+              [
+                { id: 'bookshelf', label: '책장' },
+                { id: 'catbox', label: '고양이' },
+              ] as const
+            ).map((item) => {
+              const active = activeModuleId === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => onSelectModule(item.id)}
+                  style={{
+                    borderColor: active ? theme.ink : 'transparent',
+                    color: active ? theme.ink : theme.inkMuted,
+                  }}
+                  className={`desk-ink-action min-h-9 border-b-[1.5px] px-1 text-sm tracking-tight ${
+                    active ? 'font-semibold' : 'font-normal'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+        )}
       </header>
 
       <div
         role="region"
         aria-label="화면 설정 및 안내"
         style={{ color: theme.ink }}
-        className="fixed top-2.5 right-3 z-20 flex items-center gap-1.5 sm:top-4 sm:right-6 sm:gap-3"
+        className="fixed top-2.5 right-2.5 z-20 flex items-center gap-0.5 sm:top-4 sm:right-6 sm:gap-2.5"
       >
         {headerSlot}
 
@@ -54,7 +89,7 @@ export function AppChrome({
           aria-label={audioEnabled ? '소리 끄기' : '소리 켜기'}
           title={audioEnabled ? '소리 켜짐 · 눌러서 음소거' : '소리 꺼짐 · 눌러서 소리 켜기'}
           style={{ color: audioEnabled ? theme.ink : theme.inkMuted }}
-          className="desk-ink-action flex h-9 w-9 items-center justify-center"
+          className="desk-ink-action flex h-9 w-8 items-center justify-center sm:w-9"
         >
           <svg
             aria-hidden="true"

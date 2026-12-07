@@ -12,6 +12,18 @@ import {
   createDefaultVolume,
   resetVolumePlacements,
 } from './modules/bookshelf/data/defaultBooks';
+import { CatBoxStage } from './modules/catbox/components/CatBoxStage';
+import type {
+  CatBoxEngineController,
+  CatBoxEngineSnapshot,
+} from './modules/catbox/catEngine';
+import {
+  navigateToModule,
+  parseModuleFromPathname,
+  resolveInitialModule,
+  subscribeModulePopState,
+  type ModuleId,
+} from './shared/router/moduleRouter';
 import {
   DESK_THEMES,
   pickRandomThemeForMode,
@@ -48,8 +60,28 @@ import type {
 
 export default function App() {
   const controllerRef = useRef<ShelfEngineController | null>(null);
+  const catControllerRef = useRef<CatBoxEngineController | null>(null);
   const initialModeInfo = useMemo(() => resolveInitialColorMode(), []);
   const isManualModeRef = useRef(initialModeInfo.isManualOverride);
+
+  const [activeModuleId, setActiveModuleId] = useState<ModuleId>(() =>
+    typeof window !== 'undefined'
+      ? resolveInitialModule(window.location.pathname, null)
+      : 'bookshelf'
+  );
+  const [catSnapshot, setCatSnapshot] = useState<CatBoxEngineSnapshot>({
+    breedId: 'calico',
+    breedNameKo: '삼색이 코숏',
+    behaviorState: 'WATCHING_IDLE',
+    isSleeping: false,
+  });
+  const [catHintSeen, setCatHintSeen] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && window.localStorage?.getItem('biueo:cat-hint-seen') === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   const [volumes, setVolumes] = useState<ShelfVolume[]>(() => [
     createDefaultVolume(1, '3x3'),
@@ -143,6 +175,9 @@ export default function App() {
       }
       setAudioEnabled(loaded.preferences.audioEnabled);
       setHintsSeen(loaded.preferences.hintsSeen);
+      if (typeof window !== 'undefined' && parseModuleFromPathname(window.location.pathname) === null) {
+        setActiveModuleId(resolveInitialModule('/', loaded.preferences.lastActiveModuleId));
+      }
       setVolumeRevision((r) => r + 1);
       setHydrated(true);
     });
@@ -175,6 +210,7 @@ export default function App() {
       ...preferences,
       theme: themeId,
       activeVolumeId,
+      lastActiveModuleId: activeModuleId,
       audioEnabled,
       motionShakeEnabled,
       hintsSeen,
@@ -183,7 +219,14 @@ export default function App() {
     void savePreferences(nextPrefs);
     // 환경 설정 변경 시에만 preferences 스토어를 갱신한다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, themeId, activeVolumeId, audioEnabled, motionShakeEnabled, hintsSeen]);
+  }, [hydrated, themeId, activeVolumeId, activeModuleId, audioEnabled, motionShakeEnabled, hintsSeen]);
+
+  useEffect(() => {
+    return subscribeModulePopState((nextModuleId) => {
+      setTappedBookId(null);
+      setActiveModuleId(nextModuleId);
+    });
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -403,6 +446,25 @@ export default function App() {
     }
   }, [motionShakeEnabled]);
 
+  const handleSelectModule = useCallback((nextModuleId: ModuleId) => {
+    setTappedBookId(null);
+    setActiveModuleId(nextModuleId);
+    navigateToModule(nextModuleId);
+  }, []);
+
+  const handleShuffleCatBreed = useCallback(() => {
+    catControllerRef.current?.shuffleBreed();
+  }, []);
+
+  const handleCatFirstInteraction = useCallback(() => {
+    setCatHintSeen(true);
+    try {
+      window.localStorage?.setItem('biueo:cat-hint-seen', 'true');
+    } catch {
+      // 프라이빗 모드 등에서는 메모리 상태만 유지한다.
+    }
+  }, []);
+
   const theme = DESK_THEMES[themeId];
   const tappedBook = useMemo(
     () => activeVolume.books.find((b) => b.id === tappedBookId) ?? null,
@@ -537,17 +599,34 @@ export default function App() {
     </>
   );
 
+  const catHeaderSlot = (
+    <button
+      type="button"
+      onClick={handleShuffleCatBreed}
+      aria-label={`다른 고양이 만나기 (현재 ${catSnapshot.breedNameKo})`}
+      title={catSnapshot.breedNameKo}
+      style={{ color: theme.ink }}
+      className="desk-ink-action min-h-9 px-1 text-sm font-medium whitespace-nowrap"
+    >
+      다른 고양이
+    </button>
+  );
+
   const footerHintText = !hydrated
     ? null
-    : !snapshot.isDoorOpen && !hintsSeen.shakeOrUnlatch
-      ? '책장을 흔들거나 걸쇠를 열어보세요'
-      : snapshot.isDoorOpen && !hintsSeen.dragOrTapBook
-        ? '책을 끌어 정리하거나 짧게 눌러 기록해 보세요'
-        : null;
+    : activeModuleId === 'catbox'
+      ? !catHintSeen
+        ? '나무 발판을 눌러 고양이를 불러보세요'
+        : null
+      : !snapshot.isDoorOpen && !hintsSeen.shakeOrUnlatch
+        ? '책장을 흔들거나 걸쇠를 열어보세요'
+        : snapshot.isDoorOpen && !hintsSeen.dragOrTapBook
+          ? '책을 끌어 정리하거나 짧게 눌러 기록해 보세요'
+          : null;
 
   const footerStatus = footerHintText ? (
     <span className="whitespace-nowrap text-sm font-medium opacity-80">{footerHintText}</span>
-  ) : hasUnplacedBooks ? (
+  ) : activeModuleId === 'bookshelf' && hasUnplacedBooks ? (
     <span className="text-[15px] font-medium tabular-nums tracking-[0.03em] sm:text-base">
       {snapshot.shelvedCount} / {snapshot.totalCount}
     </span>
@@ -555,25 +634,37 @@ export default function App() {
 
   return (
     <main className="relative h-dvh w-screen overflow-hidden">
-      <ShelfStage
-        volume={activeVolume}
-        volumeRevision={volumeRevision}
-        initialPreferences={initialPreferences}
-        themeId={themeId}
-        audioEnabled={audioEnabled}
-        motionShakeEnabled={motionShakeEnabled}
-        controllerRef={controllerRef}
-        onStateChange={handleStateChange}
-        onBookTap={handleBookTap}
-        onShelfCommit={handleShelfCommit}
-        onTidyComplete={handleTidyComplete}
-      />
+      {activeModuleId === 'catbox' ? (
+        <CatBoxStage
+          themeId={themeId}
+          audioEnabled={audioEnabled}
+          controllerRef={catControllerRef}
+          onSnapshotChange={setCatSnapshot}
+          onFirstInteraction={handleCatFirstInteraction}
+        />
+      ) : (
+        <ShelfStage
+          volume={activeVolume}
+          volumeRevision={volumeRevision}
+          initialPreferences={initialPreferences}
+          themeId={themeId}
+          audioEnabled={audioEnabled}
+          motionShakeEnabled={motionShakeEnabled}
+          controllerRef={controllerRef}
+          onStateChange={handleStateChange}
+          onBookTap={handleBookTap}
+          onShelfCommit={handleShelfCommit}
+          onTidyComplete={handleTidyComplete}
+        />
+      )}
 
       <AppChrome
         themeId={themeId}
         colorMode={colorMode}
         audioEnabled={audioEnabled}
-        headerSlot={headerSlot}
+        activeModuleId={activeModuleId}
+        onSelectModule={handleSelectModule}
+        headerSlot={activeModuleId === 'catbox' ? catHeaderSlot : headerSlot}
         footerStatus={footerStatus}
         onToggleAudio={handleToggleAudio}
         onToggleColorMode={handleToggleColorMode}
