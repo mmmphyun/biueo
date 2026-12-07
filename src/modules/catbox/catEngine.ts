@@ -526,16 +526,16 @@ export function createCatBoxEngine(
       ctx.drawImage(boxAssets.leverCanvas, lever.x, lever.y + dropY, lever.w, lever.h);
     }
 
-    // 6. 앞발 표현: 대기 중인 쪽은 둥근 솜방망이를 뒷벽 위에 올리고, 타격 쪽은 상자 위로 아치를 그린다.
+    // 6. 앞발 표현: 대기 중인 쪽은 동그란 솜뭉치를 뒷벽 위에 올리고, 타격 쪽은 상자 위로 아치를 그린다.
     const pawScale = Math.max(0.55, layout.cat.headWidth / 250);
-    const restPawW = 76 * pawScale;
-    const restPawH = 54 * pawScale;
+    const restPawW = 70 * pawScale;
+    const restPawH = 56 * pawScale;
     const restYOffset = pose.isSleeping ? 6 : 0;
     const restPawShadow = getCachedTintedShadow(sprites, sprites.restPawCanvas, theme.shadow);
 
     if (pose.activeArm !== 'left') {
       const lx = layout.cat.headCenterX - layout.cat.headWidth * 0.28;
-      const ly = layout.boxBackRimY - restPawH * 0.42 + restYOffset;
+      const ly = layout.boxBackRimY - restPawH * 0.38 + restYOffset;
       ctx.save();
       ctx.globalAlpha = shadowAlpha * 0.65;
       ctx.drawImage(restPawShadow, lx - restPawW * 0.5 + 2, ly + 4, restPawW, restPawH);
@@ -544,7 +544,7 @@ export function createCatBoxEngine(
     }
     if (pose.activeArm !== 'right') {
       const rx = layout.cat.headCenterX + layout.cat.headWidth * 0.28;
-      const ry = layout.boxBackRimY - restPawH * 0.42 + restYOffset;
+      const ry = layout.boxBackRimY - restPawH * 0.38 + restYOffset;
       ctx.save();
       ctx.globalAlpha = shadowAlpha * 0.65;
       ctx.drawImage(restPawShadow, rx - restPawW * 0.5 + 2, ry + 4, restPawW, restPawH);

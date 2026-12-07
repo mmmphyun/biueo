@@ -450,17 +450,17 @@ function getPawCreaseHex(breed: CatBreedSpec): string {
 }
 
 function traceScallopedRestPaw(ctx: CanvasRenderingContext2D): void {
-  // 망고스틴처럼 둥글게 응집된 쿠션 실루엣 위에 1.4-2.0px 수준의 미세한 발가락 골만 남긴다.
+  // 원형에 가까운 솜뭉치 윤곽 위에서 4개 발가락이 원호를 따라 얕게 감기도록 그린다.
   ctx.beginPath();
-  ctx.moveTo(13, 27);
-  ctx.bezierCurveTo(13, 13, 24, 9, 38, 9);
-  ctx.bezierCurveTo(52, 9, 63, 13, 63, 27);
-  ctx.bezierCurveTo(64.5, 33, 62.5, 39.5, 57, 41.2);
-  ctx.bezierCurveTo(54.5, 42, 52, 41.4, 50.8, 40.0);
-  ctx.bezierCurveTo(49.2, 43.8, 40.6, 44.6, 38, 42.2);
-  ctx.bezierCurveTo(35.4, 44.6, 26.8, 43.8, 25.2, 40.0);
-  ctx.bezierCurveTo(24, 41.4, 21.5, 42, 19, 41.2);
-  ctx.bezierCurveTo(13.5, 39.5, 11.5, 33, 13, 27);
+  ctx.moveTo(11, 28);
+  ctx.bezierCurveTo(10.5, 13, 21.5, 7, 36, 7);
+  ctx.bezierCurveTo(50.5, 7, 61.5, 13, 61, 28);
+  ctx.bezierCurveTo(61.8, 35.5, 58.2, 42.2, 53.2, 43.6);
+  ctx.bezierCurveTo(51.4, 44.1, 50.0, 43.4, 49.4, 42.0);
+  ctx.bezierCurveTo(48.0, 48.2, 39.0, 49.6, 36.0, 46.6);
+  ctx.bezierCurveTo(33.0, 49.6, 24.0, 48.2, 22.6, 42.0);
+  ctx.bezierCurveTo(22.0, 43.4, 20.6, 44.1, 18.8, 43.6);
+  ctx.bezierCurveTo(13.8, 42.2, 10.2, 35.5, 11, 28);
   ctx.closePath();
 }
 
@@ -469,12 +469,32 @@ function bakeRestPaw(
   chalkTile: HTMLCanvasElement,
   dpr: number
 ): HTMLCanvasElement {
-  const W = 76;
-  const H = 54;
+  const W = 72;
+  const H = 58;
   const [canvas, ctx] = createScaledCanvas(W, H, dpr);
   const shadeHex =
     breed.coatPattern === 'seal_point' ? '#3B2C25' : breed.pawShadeHex;
+  const rimShadeHex =
+    breed.coatPattern === 'seal_point'
+      ? '#3A2B24'
+      : breed.id === 'black'
+        ? '#252A32'
+        : breed.pawShadeHex;
 
+  // 1. 밝은 턱 앞에서도 솜뭉치 윗윤곽이 분리되도록 외곽 쿠션 림 음영을 먼저 채운다.
+  traceScallopedRestPaw(ctx);
+  ctx.fillStyle = rimShadeHex;
+  ctx.fill();
+
+  // 2. 안쪽 도톰한 털 쿠션과 상단 솜뭉치 하이라이트
+  ctx.save();
+  traceScallopedRestPaw(ctx);
+  ctx.clip();
+
+  ctx.save();
+  ctx.translate(36, 25);
+  ctx.scale(0.92, 0.89);
+  ctx.translate(-36, -25);
   traceScallopedRestPaw(ctx);
   if (breed.coatPattern === 'seal_point') {
     const grad = ctx.createLinearGradient(0, 7, 0, 48);
@@ -486,46 +506,51 @@ function bakeRestPaw(
     ctx.fillStyle = breed.mittenHex ?? breed.pawBaseHex;
   }
   ctx.fill();
+  ctx.restore();
 
-  ctx.save();
-  traceScallopedRestPaw(ctx);
-  ctx.clip();
-
-  // 발가락 분리를 과장하지 않는 단일 하단 음영 밴드
-  ctx.fillStyle = shadeHex;
-  ctx.beginPath();
-  ctx.moveTo(8, 36.5);
-  ctx.quadraticCurveTo(38, 41.5, 68, 36.5);
-  ctx.lineTo(68, 54);
-  ctx.lineTo(8, 54);
-  ctx.closePath();
-  ctx.fill();
+  const hlAlpha = breed.id === 'black' ? 0.08 : 0.24;
+  const hlGrad = ctx.createRadialGradient(36, 22, 2, 36, 22, 22);
+  hlGrad.addColorStop(0, `rgba(255, 252, 246, ${hlAlpha})`);
+  hlGrad.addColorStop(1, 'rgba(255, 252, 246, 0)');
+  ctx.fillStyle = hlGrad;
+  ctx.fillRect(0, 0, W, H);
 
   if (!breed.mittenHex && breed.stripeHex) {
     ctx.strokeStyle = breed.stripeHex;
     ctx.lineWidth = 3.2;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(26, 14);
-    ctx.quadraticCurveTo(38, 12.5, 50, 14);
-    ctx.moveTo(29, 20);
-    ctx.quadraticCurveTo(38, 18.8, 47, 20);
+    ctx.moveTo(25, 14);
+    ctx.quadraticCurveTo(36, 12.5, 47, 14);
+    ctx.moveTo(28, 20);
+    ctx.quadraticCurveTo(36, 18.8, 44, 20);
     ctx.stroke();
   }
   ctx.restore();
 
+  // 3. 2중 레이어(부드러운 털 골 음영 + 여린 중심선)로 폭신하게 파인 3개 발가락 골 표현
+  const traceCleftPaths = () => {
+    ctx.beginPath();
+    ctx.moveTo(22.6, 42.0);
+    ctx.quadraticCurveTo(23.5, 37.6, 25.4, 34.4);
+    ctx.moveTo(36.0, 46.6);
+    ctx.quadraticCurveTo(36.0, 41.2, 36.0, 37.6);
+    ctx.moveTo(49.4, 42.0);
+    ctx.quadraticCurveTo(48.5, 37.6, 46.6, 34.4);
+  };
+
   ctx.save();
-  ctx.strokeStyle = getPawCreaseHex(breed);
-  ctx.lineWidth = 1.6;
   ctx.lineCap = 'round';
-  ctx.globalAlpha = 0.62;
-  ctx.beginPath();
-  ctx.moveTo(25.2, 40.0);
-  ctx.quadraticCurveTo(25.6, 36.8, 26.8, 34.4);
-  ctx.moveTo(38, 42.2);
-  ctx.quadraticCurveTo(38, 38.6, 38, 35.8);
-  ctx.moveTo(50.8, 40.0);
-  ctx.quadraticCurveTo(50.4, 36.8, 49.2, 34.4);
+  ctx.strokeStyle = shadeHex;
+  ctx.lineWidth = 3.4;
+  ctx.globalAlpha = 0.52;
+  traceCleftPaths();
+  ctx.stroke();
+
+  ctx.strokeStyle = getPawCreaseHex(breed);
+  ctx.lineWidth = 1.55;
+  ctx.globalAlpha = 0.76;
+  traceCleftPaths();
   ctx.stroke();
   ctx.restore();
 
