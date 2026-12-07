@@ -3,8 +3,8 @@
 > 새 세션 시작 시 반드시 `AGENTS.md` -> `docs/PLAN.md` -> `docs/CONTRACTS.md` -> 본 파일 순으로 읽고, 이미 확정된 설계를 재질문(재그릴링)하지 마십시오.
 
 ## Current Status
-- **Active Phase**: Phase 4 완료 · 키보드 책 접근성·PWA 오프라인·Firebase Hosting 헤더/CI 정리 및 로컬 프로덕션 검증 완료
-- **Repository State**: Phase 0-4 전체 완료. `keyboardNav.ts` 키보드 책 탐색·이동·메모 접근성(`Enter` 문 토글, 방향키, `Space`, `KeyM`, `Backspace/Delete`, `Esc`, 고대비 포커스 링, `aria-live="polite"`), `vite-plugin-pwa`(`autoUpdate`, 동일 출처 앱 셸 프리캐시 `runtimeCaching: []`, 과슈 아이콘 5종, 동적 `theme-color`), Firebase Hosting(`/sw.js`·`/manifest.webmanifest` `no-cache`, `worker-src 'self'; manifest-src 'self'`, `connect-src 'self'` 유지) 및 중복 `.github/workflows/ci.yml` 제거 완료.
+- **Active Phase**: Phase 0-4(책장) 및 2차 독립 콘텐츠 모듈(`원목 고양이 두더지 상자 /cat`) 구현·검증 완료
+- **Repository State**: Phase 0-4 전체 완료 + 2차 콘텐츠 `src/modules/catbox/`(Figma 하이브리드 SVG 골격, 10종 품종[뾰족 귀 7·접힌 귀 2·반접힌 귀 오드아이 이스터에그 1], 2.5D 5구 5발판 원목 상자·과슈 펠트 쥐 5색, 빼꼼/전체 깊이·멀티터치·역반동 물리, 9상태 행동 머신, 목재·솜방망이·28Hz 저주파 골골송 폴리, `/cat`·`/shelf` 라우터 및 직인쇄 전환 탭) 구현 및 데스크톱·모바일 라이브 브라우저 검수 완료. 후속 과제: `?` 도움말 모달 고양이 근거 탭 및 서가 완결 Soft Fork 연결(별도 PR).
 
 ## Completed Milestones
 - [x] 핵심 컨셉 및 6편 검증 논문 근거 조사 (Holmes 2009/2010, Hobson 2018, Kyeong·김주환·김재진 2017, Cascio 2016, Seligman 2005, Bolier 2013 — 철회 논문 Brooks 2016 제거 및 적용 한계 명시)
@@ -21,17 +21,16 @@
 - [x] **Phase 3 구현 및 검증 완료** — `BookNoteDialog.tsx` 1페이지 리츄얼 편집(고정 질문·`16px` 자동 확장 `<textarea>`·배경/Esc 자동 저장·`[저장]`·`[비우기]`·책갈피 리본 재베이킹), `src/storage/db.ts`(`biueo-db` v1·메모리 폴백·첫 기록 시 `persist()` 1회 호출), `src/storage/backup.ts`(JSON v1 내보내기/엄격 검증/인라인 확인 복원), Vol. 2 다중 서가 동등 전환(`NewVolumeDialog.tsx`·`shelfEngine.ts` `loadVolume` 캐시 초기화), `HelpDialog.tsx` 4탭(`소개`/`사용법`/`연구 근거`/`데이터`), 전 UI `>= 14px` 및 8종 테마 WCAG AA 고대비 시맨틱 토큰, `/humanize` 기반 담백한 해요체 윤문
 
 - [x] **Phase 4 구현 및 검증 완료** — 키보드 책 선택·이동·메모 접근성(`src/modules/bookshelf/accessibility/keyboardNav.ts`, `shelfEngine.ts`, `ShelfStage.tsx`, `HelpDialog.tsx`), `vite-plugin-pwa`(`autoUpdate` 동일 출처 앱 셸 프리캐시, `scripts/generate-pwa-icons.mjs` 5종 아이콘, `src/main.tsx` SW 등록, 동적 `meta[name="theme-color"]`), `firebase.json` PWA 캐시·CSP 헤더 보강, 중복 `.github/workflows/ci.yml` 제거, `scripts/pwaConfig.test.ts` 회귀 테스트 추가
+- [x] **2차 콘텐츠 모듈 구현 (`원목 고양이 두더지 상자`, `/cat`)** — `src/shared/router/moduleRouter.ts` & `AppChrome.tsx` 직인쇄 전환 탭(`책장 · 고양이`), Figma `3:2`+`2:2` 하이브리드 SVG 골격(`catSkeleton.ts`, 뾰족 귀 뿌리 매립·접힌 귀 `back` 제거), 10종 품종(`catBreeds.ts`, 이스터에그 반접힌 귀 오드아이 `~6%`), 2.5D 원목 5구 5발판 레이아웃·베이커(`boxLayout.ts`, `boxBaker.ts`, `catBaker.ts`, 상자 뒷벽 어깨 은폐+동적 곡선 앞다리·발바닥 도장), 깊이 조절·역반동 물리(`leverPhysics.ts`), 9상태 행동 머신(`catStateMachine.ts`, 매복·혼란·허당·12초 자동/수동 잠듦), Web Audio 폴리(`catFoleySynth.ts`), `CatBoxStage.tsx`
 
-## Latest Verification Evidence (Phase 4 완료 기준)
+## Latest Verification Evidence (2차 고양이 모듈 구현 완료 기준)
 - `npx tsc --noEmit`: 0 errors
-- `npx vitest run`: **13 files, 71 tests passed** (`deskThemes.test.ts` 3, `defaultBooks.test.ts` 6, `shelfLayout.test.ts` 3, `slotSystem.test.ts` 12, `chaosWorld.test.ts` 11, `motionShake.test.ts` 2, `orderDetector.test.ts` 10, `orderCelebration.test.ts` 4, `foleySynth.test.ts` 6, `backup.test.ts` 3, `db.test.ts` 3, `keyboardNav.test.ts` 5, `pwaConfig.test.ts` 3)
-- `npm run build` (Vite 8.3.8 + `vite-plugin-pwa` 2.0.0): built in `343ms` (`dist/assets/index-BWFHoa6X.js` `455.45 kB`, `dist/assets/index-B5BMKyin.css` `19.90 kB`, `dist/assets/workbox-window.prod.es5-Bd17z0YL.js` `5.65 kB`, `dist/manifest.webmanifest` `0.59 kB`, `dist/sw.js` + `dist/workbox-9c191d2f.js` `precache 14 entries / 485.25 KiB`)
-- `npm audit --omit=dev --audit-level=high`: `found 0 vulnerabilities`
-- Live Preview Check (`http://localhost:4173/`, `vite preview`, console errors 0, page errors 0):
-  - Manifest(`short_name: "비우어"`), `/favicon.svg`, `/icons/*.png` HTTP 200 확인, `/sw.js` 직접 HTTP 응답 정상 및 브라우저 내 SW 활성화·`NavigationRoute` 인터셉트·`autoUpdate` 리로드 번들 전환 확인
-  - 데스크톱 `1440×900` 키보드 단독 종단 흐름(`Tab` -> `Space` 흔들기 -> `Enter` 열기 -> 방향키 탐색·이중 포커스 링 -> `Space` 집기/꽂기 -> `M` 메모 저장(`Ctrl+Enter`) 및 캔버스 포커스 복귀 -> `Space`+`Backspace` 데스크 내려놓기 -> `Space`+`Esc` 취소 -> `Enter` 잠금 -> 새로고침 IndexedDB 복원) 통과
-  - `HelpDialog` `사용법`(8개 단축키 1줄 정렬)·`데이터` 탭 데스크톱 `1440×900` 및 모바일 `390×844` 무오버플로 확인
-  - **샌드박스 미검증 항목**: 브라우저 서브에이전트 샌드박스 제약(`page.evaluate`, `context.setOffline` 미지원)으로 오프라인 모드 전환 리로드 및 숨김 `[role="status"]` DOM 문자열 직독은 자동 브라우저에서 미실행 (`keyboardNav.test.ts` 및 `dist/sw.js` 직접 검증으로 대체)
+- `npm run build` (Vite 8.3.8 + `vite-plugin-pwa` 2.0.0): built in `313ms` (`dist/assets/index-DgkywUbD.js` `504.26 kB`, `dist/assets/index-Ba7Nybt-.css` `20.14 kB`, `dist/manifest.webmanifest` `0.59 kB`, `precache 14 entries / 533.14 KiB`)
+- `npx vitest run`: **19 files, 89 tests passed** (기존 책장·공용·PWA 13파일 71테스트 + 신규 6파일 18테스트: `moduleRouter.test.ts` 3, `catBreeds.test.ts` 2, `boxLayout.test.ts` 3, `leverPhysics.test.ts` 3, `catStateMachine.test.ts` 5, `catFoleySynth.test.ts` 2)
+- Live Browser Check (`http://localhost:5175/cat` 및 `/shelf`, console errors 0, page errors 0, failed network requests 0):
+  - 데스크톱 `1440×900`: `/cat` 발판 홀드 시 펠트 쥐 상승 및 고양이 하향 타격 동작, 키보드 `2`/`4` 입력 및 하단 안내 숨김, `'다른 고양이'` 품종 전환(`샴` -> `올블랙 코숏` 등), `'책장'` <-> `'고양이'` 전환 후 서가 정상 렌더링 확인
+  - 모바일 `390×844`: `fix(ui)` 이후 상단 크롬 1줄 정렬(`/cat` 간격 `46.11px`, `/shelf` 간격 `45.55px`, 우측 끝 `382px`, 겹침/잘림 0건) 및 5구 5발판·측면 걸쇠 화면 내 완전 수용 확인
+  - **수동 확인 권장 항목**: Web Audio 실사운드(목재·톡음·28Hz 골골송) 청취 및 터치스크린 실기기 멀티터치 감도는 로컬 자동 브라우저가 아닌 사용자 기기에서 최종 확인 필요
 
 ## Phase 0 Visual Gate Verdict
 - **Status**: PASS (Phase 3 반영 완료)
@@ -42,4 +41,5 @@
 - [x] **Phase 2**: Web Audio 프로시저럴 폴리(`src/modules/bookshelf/audio/foleySynth.ts`) + 안드로이드 점진적 햅틱(`navigator.vibrate`, iOS Safari 미지원 한계 반영) + 5종 질서 감지기(`src/modules/bookshelf/order/orderDetector.ts`) + Tier 0-3 파스텔 웨이브·화음(**PASS**)
 - [x] **Phase 3**: `<dialog>` 1페이지 로컬 리츄얼 편집(`src/modules/bookshelf/components/BookNoteDialog.tsx`) + 책갈피 리본 + `IndexedDB`(`src/storage/`) + Vol. 2 동등 확장 + JSON 백업 + 4탭 `HelpDialog` + `>= 14px` 가독성·고대비 토큰 (**PASS**)
 - [x] **Phase 4**: 키보드 책 선택·이동 접근성 + PWA 오프라인 + 정적 배포 검증 (**PASS**)
-- [ ] **Next Research Track (별도 세션)**: 인지신경과학 논문 서치 기반 2차 피젯 콘텐츠 기획
+- [x] **2차 콘텐츠 (`catbox` / `/cat`)**: 원목 고양이 두더지 상자 핵심 모듈·10종 품종·9상태 행동·Web Audio 폴리·전환 탭 구현 및 라이브 검수 (**PASS**)
+- [ ] **후속 PR (선택)**: `?` 모달 내 고양이 근거(`Nittono et al., 2012`)·사용법 탭 추가 및 서가 완결 Soft Fork 연동
