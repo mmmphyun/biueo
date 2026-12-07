@@ -42,8 +42,6 @@ export interface CatBoxLayout {
   readonly boxBackRimY: number;
   readonly holes: readonly HoleLayout[];
   readonly levers: readonly LeverLayout[];
-  readonly latchRect: Rect2D;
-  readonly latchHitRect: Rect2D;
   readonly cat: CatAnchorLayout;
 }
 
@@ -144,22 +142,6 @@ export function computeCatBoxLayout(viewportW: number, viewportH: number): CatBo
     });
   }
 
-  // 우측 황동 잠금 걸쇠 (수동 재우기/깨우기)
-  const latchW = isCompactMobile ? 16 : 20;
-  const latchH = isCompactMobile ? 32 : 38;
-  const latchRect: Rect2D = {
-    x: boxX + boxW - Math.round(latchW * 0.35),
-    y: Math.round(boxTopY + boxTopH * 0.52),
-    w: latchW,
-    h: latchH,
-  };
-  const latchHitRect: Rect2D = {
-    x: latchRect.x - 16,
-    y: latchRect.y - 12,
-    w: Math.max(48, latchW + 28),
-    h: Math.max(52, latchH + 22),
-  };
-
   const headCenterX = Math.round(safeW * 0.5);
   const headCenterY = Math.round(assemblyTopY + headHeight * 0.5);
   const cat: CatAnchorLayout = {
@@ -187,8 +169,6 @@ export function computeCatBoxLayout(viewportW: number, viewportH: number): CatBo
     boxBackRimY,
     holes,
     levers,
-    latchRect,
-    latchHitRect,
     cat,
   };
 }
@@ -200,10 +180,6 @@ export function hitTestLever(layout: CatBoxLayout, px: number, py: number): numb
     }
   }
   return null;
-}
-
-export function hitTestLatch(layout: CatBoxLayout, px: number, py: number): boolean {
-  return pointInRect(px, py, layout.latchHitRect);
 }
 
 export function hitTestCatHead(layout: CatBoxLayout, px: number, py: number): boolean {

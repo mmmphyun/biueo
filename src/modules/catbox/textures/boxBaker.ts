@@ -7,7 +7,6 @@ export interface BakedBoxAssets {
   readonly boxTopOffsetX: number;
   readonly boxTopOffsetY: number;
   readonly boxFrontCanvas: HTMLCanvasElement;
-  readonly latchCanvas: HTMLCanvasElement;
   readonly leverCanvas: HTMLCanvasElement;
   readonly mouseCanvases: readonly HTMLCanvasElement[];
 }
@@ -86,13 +85,12 @@ function bakeFeltMouse(
 }
 
 /**
- * 2.5D 자작나무 원목 상자(윗면 5구멍·앞면·걸쇠·발판)와 5색 펠트 쥐를 프로시저럴 베이킹한다.
+ * 2.5D 자작나무 원목 상자(윗면 5구멍·앞면·발판)와 5색 펠트 쥐를 프로시저럴 베이킹한다.
  */
 export function bakeCatBoxAssets(
   boxTopRect: Rect2D,
   boxFrontRect: Rect2D,
   holes: readonly HoleLayout[],
-  latchRect: Rect2D,
   leverSize: { readonly w: number; readonly h: number },
   chalkTile: HTMLCanvasElement,
   dpr: number
@@ -151,17 +149,7 @@ export function bakeCatBoxAssets(
   fctx.stroke();
   applyChalkGrainMasked(boxFrontCanvas, chalkTile, 0.24);
 
-  // 3. 우측 황동 잠금 걸쇠
-  const [latchCanvas, lctx] = createCanvas(latchRect.w + 4, latchRect.h + 4, dpr);
-  lctx.fillStyle = '#E2BE68';
-  lctx.beginPath();
-  lctx.roundRect(2, 2, latchRect.w, latchRect.h, 6);
-  lctx.fill();
-  lctx.fillStyle = '#BA9846';
-  lctx.fillRect(4, latchRect.h - 4, latchRect.w - 4, 4);
-  applyChalkGrainMasked(latchCanvas, chalkTile, 0.2);
-
-  // 4. 목재 지렛대 발판
+  // 3. 목재 지렛대 발판
   const [leverCanvas, pctx] = createCanvas(leverSize.w, leverSize.h, dpr);
   pctx.fillStyle = '#D9C2A0';
   pctx.beginPath();
@@ -173,7 +161,7 @@ export function bakeCatBoxAssets(
   pctx.fill();
   applyChalkGrainMasked(leverCanvas, chalkTile, 0.24);
 
-  // 5. 5색 펠트 쥐 스프라이트
+  // 4. 5색 펠트 쥐 스프라이트
   const mouseW = Math.max(38, Math.round((holes[0]?.rx ?? 24) * 1.9));
   const mouseH = Math.round(mouseW * 1.25);
   const mouseCanvases = MOUSE_COLORS.map((spec) =>
@@ -186,7 +174,6 @@ export function bakeCatBoxAssets(
     boxTopOffsetX: pad,
     boxTopOffsetY: pad,
     boxFrontCanvas,
-    latchCanvas,
     leverCanvas,
     mouseCanvases,
   };

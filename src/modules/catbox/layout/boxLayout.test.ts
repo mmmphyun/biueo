@@ -3,7 +3,6 @@ import {
   MOLE_HOLE_COUNT,
   computeCatBoxLayout,
   hitTestCatHead,
-  hitTestLatch,
   hitTestLever,
 } from './boxLayout';
 
@@ -36,23 +35,15 @@ describe('boxLayout', () => {
       }
     }
 
-    // 측면 황동 걸쇠 터치 영역도 44×44px 이상을 보장한다.
-    expect(layout.latchHitRect.w).toBeGreaterThanOrEqual(44);
-    expect(layout.latchHitRect.h).toBeGreaterThanOrEqual(44);
-
     // 고양이 어깨 피벗은 상자 뒷벽(boxBackRimY) 아래에 숨겨진다.
     expect(layout.cat.shoulderY).toBeGreaterThan(layout.boxBackRimY);
   });
 
-  it('발판, 걸쇠, 고양이 머리 히트 테스트가 정확히 동작한다', () => {
+  it('발판과 고양이 머리 히트 테스트가 정확히 동작한다', () => {
     const layout = computeCatBoxLayout(1440, 900);
     const lever2 = layout.levers[2].hitRect;
     expect(hitTestLever(layout, lever2.x + lever2.w * 0.5, lever2.y + lever2.h * 0.5)).toBe(2);
     expect(hitTestLever(layout, 10, 10)).toBeNull();
-
-    const latch = layout.latchHitRect;
-    expect(hitTestLatch(layout, latch.x + latch.w * 0.5, latch.y + latch.h * 0.5)).toBe(true);
-    expect(hitTestLatch(layout, 10, 10)).toBe(false);
 
     const head = layout.cat.headHitRect;
     expect(hitTestCatHead(layout, head.x + head.w * 0.5, head.y + head.h * 0.5)).toBe(true);

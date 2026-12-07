@@ -17,7 +17,6 @@ import {
 import {
   computeCatBoxLayout,
   hitTestCatHead,
-  hitTestLatch,
   hitTestLever,
   type CatBoxLayout,
 } from './layout/boxLayout';
@@ -104,7 +103,6 @@ export function createCatBoxEngine(
   let foley: CatFoleySynth = createCatFoleySynth();
 
   let stamps: PawStampMark[] = [];
-  let latchBounce = 0;
   let firstInteractionFired = false;
   let paused = false;
   let rafId = 0;
@@ -162,7 +160,6 @@ export function createCatBoxEngine(
       layout.boxTopRect,
       layout.boxFrontRect,
       layout.holes,
-      layout.latchRect,
       { w: leverSample.w, h: leverSample.h },
       ensureTiles().chalkGrainTile,
       dpr
@@ -529,22 +526,6 @@ export function createCatBoxEngine(
       ctx.drawImage(boxAssets.leverCanvas, lever.x, lever.y + dropY, lever.w, lever.h);
     }
 
-    // 우측 황동 잠금 걸쇠 (수면 상태에 따라 기울기 전환)
-    ctx.save();
-    const latchCx = layout.latchRect.x + layout.latchRect.w * 0.5;
-    const latchCy = layout.latchRect.y + layout.latchRect.h * 0.25;
-    ctx.translate(latchCx, latchCy);
-    const latchAngle = (pose.isSleeping ? 0.32 : 0) + Math.sin(latchBounce * Math.PI) * 0.16;
-    ctx.rotate(latchAngle);
-    ctx.drawImage(
-      boxAssets.latchCanvas,
-      -layout.latchRect.w * 0.5 - 2,
-      -layout.latchRect.h * 0.25 - 2,
-      layout.latchRect.w + 4,
-      layout.latchRect.h + 4
-    );
-    ctx.restore();
-
     // 6. 앞발 표현: 대기 중인 쪽은 둥근 솜방망이를 뒷벽 위에 올리고, 타격 쪽은 상자 위로 아치를 그린다.
     const pawScale = Math.max(0.55, layout.cat.headWidth / 250);
     const restPawW = 76 * pawScale;
@@ -630,9 +611,6 @@ export function createCatBoxEngine(
       }
       stamps = stamps.filter((s) => s.ageSec < STAMP_LIFETIME_SEC);
     }
-    if (latchBounce > 0) {
-      latchBounce = Math.max(0, latchBounce - clampedDt * 4.5);
-    }
 
     publishSnapshot();
     renderFrame();
@@ -674,8 +652,7 @@ export function createCatBoxEngine(
         return;
       }
 
-      if (hitTestLatch(layout, x, y) || hitTestCatHead(layout, x, y)) {
-        latchBounce = 1;
+      if (hitTestCatHead(layout, x, y)) {
         catMachine.toggleSleep();
         markInteracted();
       }
@@ -706,7 +683,6 @@ export function createCatBoxEngine(
       } else if (e.code === 'Space' || e.code === 'Enter') {
         e.preventDefault();
         foley.unlock();
-        latchBounce = 1;
         catMachine.toggleSleep();
         markInteracted();
       }
@@ -815,7 +791,6 @@ export function createCatBoxEngine(
     },
 
     toggleSleep() {
-      latchBounce = 1;
       catMachine.toggleSleep();
       publishSnapshot();
     },
