@@ -3,8 +3,8 @@
 > 새 세션 시작 시 반드시 `AGENTS.md` -> `docs/PLAN.md` -> `docs/CONTRACTS.md` -> 본 파일 순으로 읽고, 이미 확정된 설계를 재질문(재그릴링)하지 마십시오.
 
 ## Current Status
-- **Active Phase**: Phase 3 완료 · Firebase Hosting 실서버 배포(`https://biueo.web.app`) 및 WIF 키리스 2단 CI/CD 구성 완료
-- **Repository State**: Phase 3(1페이지 리츄얼 편집 `BookNoteDialog`, `IndexedDB` `biueo-db` v1 영속화, `Vol. 2` 다중 서가 동등 확장, JSON 백업/복원 검증, `?` 모달 4탭 개편 및 6편 논문·DOI 링크·Kyeong et al. 2017 반영, 전 UI `>= 14px`·8종 테마 고대비 토큰 정립) 및 Firebase Hosting(`biueo-mind` / `https://biueo.web.app`)·GCP Workload Identity Federation(OIDC 키리스)·`.github/workflows/ci-deploy.yml`·GitHub `production` 환경 수동 승인 게이트 구축 완료.
+- **Active Phase**: Phase 4 완료 · 키보드 책 접근성·PWA 오프라인·Firebase Hosting 헤더/CI 정리 및 로컬 프로덕션 검증 완료
+- **Repository State**: Phase 0-4 전체 완료. `keyboardNav.ts` 키보드 책 탐색·이동·메모 접근성(`Enter` 문 토글, 방향키, `Space`, `KeyM`, `Backspace/Delete`, `Esc`, 고대비 포커스 링, `aria-live="polite"`), `vite-plugin-pwa`(`autoUpdate`, 동일 출처 앱 셸 프리캐시 `runtimeCaching: []`, 과슈 아이콘 5종, 동적 `theme-color`), Firebase Hosting(`/sw.js`·`/manifest.webmanifest` `no-cache`, `worker-src 'self'; manifest-src 'self'`, `connect-src 'self'` 유지) 및 중복 `.github/workflows/ci.yml` 제거 완료.
 
 ## Completed Milestones
 - [x] 핵심 컨셉 및 6편 검증 논문 근거 조사 (Holmes 2009/2010, Hobson 2018, Kyeong·김주환·김재진 2017, Cascio 2016, Seligman 2005, Bolier 2013 — 철회 논문 Brooks 2016 제거 및 적용 한계 명시)
@@ -20,11 +20,18 @@
 - [x] **Phase 2 구현 및 검증 완료** — Web Audio 프로시저럴 우드·펠트 폴리(`foleySynth.ts`) 및 Android 점진적 햅틱(음소거 연동, iOS Safari 안전 폴백), 상단 우측 32×32px 직인쇄 스피커 토글(`AppChrome.tsx`), 5종 계층 질서 감지기(`orderDetector.ts`: 엄격 대칭 아치·쓰러진 책 제외·`3 <= written < total` 가드), Tier 0-3 최상위 중심 파스텔 웨이브·별빛 렌더러(`orderCelebration.ts`), 정리 중(`OPEN_TIDYING`) 칸별 실시간 시각 질서 펄스·단음 피드백(`detectLiveCompartmentOrders`: 4권 이상, 색·높이·무늬 3종 한정)
 - [x] **Phase 3 구현 및 검증 완료** — `BookNoteDialog.tsx` 1페이지 리츄얼 편집(고정 질문·`16px` 자동 확장 `<textarea>`·배경/Esc 자동 저장·`[저장]`·`[비우기]`·책갈피 리본 재베이킹), `src/storage/db.ts`(`biueo-db` v1·메모리 폴백·첫 기록 시 `persist()` 1회 호출), `src/storage/backup.ts`(JSON v1 내보내기/엄격 검증/인라인 확인 복원), Vol. 2 다중 서가 동등 전환(`NewVolumeDialog.tsx`·`shelfEngine.ts` `loadVolume` 캐시 초기화), `HelpDialog.tsx` 4탭(`소개`/`사용법`/`연구 근거`/`데이터`), 전 UI `>= 14px` 및 8종 테마 WCAG AA 고대비 시맨틱 토큰, `/humanize` 기반 담백한 해요체 윤문
 
-## Latest Verification Evidence (Phase 3 완료 기준)
+- [x] **Phase 4 구현 및 검증 완료** — 키보드 책 선택·이동·메모 접근성(`src/modules/bookshelf/accessibility/keyboardNav.ts`, `shelfEngine.ts`, `ShelfStage.tsx`, `HelpDialog.tsx`), `vite-plugin-pwa`(`autoUpdate` 동일 출처 앱 셸 프리캐시, `scripts/generate-pwa-icons.mjs` 5종 아이콘, `src/main.tsx` SW 등록, 동적 `meta[name="theme-color"]`), `firebase.json` PWA 캐시·CSP 헤더 보강, 중복 `.github/workflows/ci.yml` 제거, `scripts/pwaConfig.test.ts` 회귀 테스트 추가
+
+## Latest Verification Evidence (Phase 4 완료 기준)
 - `npx tsc --noEmit`: 0 errors
-- `npm run build` (Vite 8.3.8): built in `242ms` (`dist/assets/index-OFyNsUNk.js` `433.80 kB`, `dist/assets/index-DZqkHKfz.css` `18.61 kB`)
-- `npx vitest run`: **10 files, 57 tests passed** (`deskThemes.test.ts` 3, `defaultBooks.test.ts` 5, `shelfLayout.test.ts` 3, `slotSystem.test.ts` 12, `chaosWorld.test.ts` 10, `orderDetector.test.ts` 9, `orderCelebration.test.ts` 4, `foleySynth.test.ts` 5, `backup.test.ts` 3, `db.test.ts` 3)
-- Live Browser Check (`http://localhost:5174/`, console errors 0, page errors 0, 6편 논문 반영 및 문구 재작성 직전 기준): 데스크톱 `1440×900` 및 모바일 `390×844`에서 0권 `3×3|5×3` 전환 및 첫 기록 후 잠금, `BookNoteDialog` 포커스(`16px`)·외부 클릭 자동 저장·`F5` IndexedDB 복원·`[비우기]`·`[저장]`, `HelpDialog` 4탭 클릭/키보드 전환·DOI 링크·JSON 백업 다운로드·오류 파일 거부·`Vol. 2 (5×3)` 생성 및 미배치 책 유지 중도 전환, `390×844` 상단 1줄 무겹침 및 전체 버튼 `>= 30.77×36px` 확인 (문구 수정·Kyeong 2017 추가 후 브라우저는 재실행하지 않음)
+- `npx vitest run`: **13 files, 71 tests passed** (`deskThemes.test.ts` 3, `defaultBooks.test.ts` 6, `shelfLayout.test.ts` 3, `slotSystem.test.ts` 12, `chaosWorld.test.ts` 11, `motionShake.test.ts` 2, `orderDetector.test.ts` 10, `orderCelebration.test.ts` 4, `foleySynth.test.ts` 6, `backup.test.ts` 3, `db.test.ts` 3, `keyboardNav.test.ts` 5, `pwaConfig.test.ts` 3)
+- `npm run build` (Vite 8.3.8 + `vite-plugin-pwa` 2.0.0): built in `343ms` (`dist/assets/index-BWFHoa6X.js` `455.45 kB`, `dist/assets/index-B5BMKyin.css` `19.90 kB`, `dist/assets/workbox-window.prod.es5-Bd17z0YL.js` `5.65 kB`, `dist/manifest.webmanifest` `0.59 kB`, `dist/sw.js` + `dist/workbox-9c191d2f.js` `precache 14 entries / 485.25 KiB`)
+- `npm audit --omit=dev --audit-level=high`: `found 0 vulnerabilities`
+- Live Preview Check (`http://localhost:4173/`, `vite preview`, console errors 0, page errors 0):
+  - Manifest(`short_name: "비우어"`), `/favicon.svg`, `/icons/*.png` HTTP 200 확인, `/sw.js` 직접 HTTP 응답 정상 및 브라우저 내 SW 활성화·`NavigationRoute` 인터셉트·`autoUpdate` 리로드 번들 전환 확인
+  - 데스크톱 `1440×900` 키보드 단독 종단 흐름(`Tab` -> `Space` 흔들기 -> `Enter` 열기 -> 방향키 탐색·이중 포커스 링 -> `Space` 집기/꽂기 -> `M` 메모 저장(`Ctrl+Enter`) 및 캔버스 포커스 복귀 -> `Space`+`Backspace` 데스크 내려놓기 -> `Space`+`Esc` 취소 -> `Enter` 잠금 -> 새로고침 IndexedDB 복원) 통과
+  - `HelpDialog` `사용법`(8개 단축키 1줄 정렬)·`데이터` 탭 데스크톱 `1440×900` 및 모바일 `390×844` 무오버플로 확인
+  - **샌드박스 미검증 항목**: 브라우저 서브에이전트 샌드박스 제약(`page.evaluate`, `context.setOffline` 미지원)으로 오프라인 모드 전환 리로드 및 숨김 `[role="status"]` DOM 문자열 직독은 자동 브라우저에서 미실행 (`keyboardNav.test.ts` 및 `dist/sw.js` 직접 검증으로 대체)
 
 ## Phase 0 Visual Gate Verdict
 - **Status**: PASS (Phase 3 반영 완료)
@@ -34,5 +41,5 @@
 - [x] **Phase 1 (+ 고도화·모듈화)**: 2.5D 전도-미끄러짐 물리 + 쓰러진 책 옆 자유 삽입 + 부분 배치 문 닫기 + `3×3`/`5×3` 프리셋 + 모바일 터치 보정 + 8종 라이트/다크 랜덤 테마 + 무외곽선 직인쇄 UI + `src/shared`·`src/modules/bookshelf` 모듈화 (**PASS**)
 - [x] **Phase 2**: Web Audio 프로시저럴 폴리(`src/modules/bookshelf/audio/foleySynth.ts`) + 안드로이드 점진적 햅틱(`navigator.vibrate`, iOS Safari 미지원 한계 반영) + 5종 질서 감지기(`src/modules/bookshelf/order/orderDetector.ts`) + Tier 0-3 파스텔 웨이브·화음(**PASS**)
 - [x] **Phase 3**: `<dialog>` 1페이지 로컬 리츄얼 편집(`src/modules/bookshelf/components/BookNoteDialog.tsx`) + 책갈피 리본 + `IndexedDB`(`src/storage/`) + Vol. 2 동등 확장 + JSON 백업 + 4탭 `HelpDialog` + `>= 14px` 가독성·고대비 토큰 (**PASS**)
-- [ ] **Phase 4**: 키보드 책 선택·이동 접근성 + PWA 오프라인 + 정적 배포 검증
+- [x] **Phase 4**: 키보드 책 선택·이동 접근성 + PWA 오프라인 + 정적 배포 검증 (**PASS**)
 - [ ] **Next Research Track (별도 세션)**: 인지신경과학 논문 서치 기반 2차 피젯 콘텐츠 기획

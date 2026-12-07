@@ -160,9 +160,11 @@ stateDiagram-v2
 
 ---
 
-### Phase 4: Neuroscience Reference Modal, Accessibility, PWA & Static Ops
-- `?` 도움말 `<dialog>` 내 5편 원논문 출처·인지 기전·효과 크기(`g = 0.34 / 0.20 / 0.23`)·한계 고지 탭 완성.
-- 키보드 책 선택·이동 접근성 지원, `vite-plugin-pwa` 오프라인 매니페스트·서비스 워커(iOS 7일 저장소 삭제 방어), Cloudflare Pages / Vercel 정적 배포 설정 및 최종 DOM/브라우저 감사.
+### Phase 4: Neuroscience Reference Modal, Accessibility, PWA & Static Ops — [DONE / PASS]
+- `?` 도움말 `<dialog>` 내 6편 원논문 출처·인지 기전·효과 크기(`g = 0.34 / 0.20 / 0.23`)·한계 고지 탭 완성(Phase 3 선반영, Phase 4 키보드·PWA 안내 동기화).
+- 키보드 책 선택·이동 접근성 지원(`src/modules/bookshelf/accessibility/keyboardNav.ts`: `Enter` 문 토글 고정, 방향키 책 탐색/슬롯 이동, `Space` 집기/꽂기, `M` 1페이지 메모 열기, `Backspace/Delete` 책상 내려놓기, `Esc` 취소/해제, 고대비 이중 포커스 링 및 `aria-live="polite"` 안내).
+- `vite-plugin-pwa`(`autoUpdate`, 동일 출처 앱 셸 프리캐시 `runtimeCaching: []`, `connect-src 'self'` 유지) 기반 오프라인 매니페스트·서비스 워커·과슈 아이콘 5종 및 동적 `theme-color` 동기화.
+- Firebase Hosting(`firebase.json`) `/sw.js`·`/manifest.webmanifest` `no-cache` 및 `worker-src 'self'; manifest-src 'self'` CSP 보강, 중복 `.github/workflows/ci.yml` 제거 및 로컬 프로덕션 검증 완료.
 
 ---
 
