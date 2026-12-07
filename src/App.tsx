@@ -606,7 +606,7 @@ export default function App() {
       aria-label={`다른 고양이 만나기 (현재 ${catSnapshot.breedNameKo})`}
       title={catSnapshot.breedNameKo}
       style={{ color: theme.ink }}
-      className="desk-ink-action min-h-9 px-1 text-sm font-medium whitespace-nowrap"
+      className="desk-ink-action min-h-9 px-0.5 text-sm font-medium whitespace-nowrap sm:px-1.5"
     >
       다른 고양이
     </button>
@@ -633,7 +633,10 @@ export default function App() {
   ) : null;
 
   return (
-    <main className="relative h-dvh w-screen overflow-hidden">
+    <main
+      className="relative h-dvh w-screen overflow-hidden"
+      style={{ backgroundColor: theme.bg }}
+    >
       {activeModuleId === 'catbox' ? (
         <CatBoxStage
           themeId={themeId}

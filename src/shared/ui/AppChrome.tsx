@@ -36,15 +36,15 @@ export function AppChrome({
   return (
     <>
       <header
-        className="pointer-events-none fixed top-2.5 left-3 z-20 flex items-center gap-2 sm:top-4 sm:left-6 sm:gap-3"
+        className="pointer-events-none fixed top-2.5 left-2.5 z-20 flex items-center gap-1.5 sm:top-4 sm:left-6 sm:gap-3"
         style={{ color: theme.ink }}
       >
-        <h1 className="text-[18px] font-semibold tracking-[-0.03em] sm:text-[19px]">
+        <h1 className="text-[17px] font-semibold tracking-[-0.03em] sm:text-[19px]">
           비우어
         </h1>
 
         {onSelectModule && (
-          <nav aria-label="이완 공간 전환" className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+          <nav aria-label="이완 공간 전환" className="pointer-events-auto flex items-center gap-1 sm:gap-2">
             {(
               [
                 { id: 'bookshelf', label: '책장' },
@@ -62,7 +62,7 @@ export function AppChrome({
                     borderColor: active ? theme.ink : 'transparent',
                     color: active ? theme.ink : theme.inkMuted,
                   }}
-                  className={`desk-ink-action min-h-9 border-b-[1.5px] px-1 text-sm tracking-tight ${
+                  className={`desk-ink-action min-h-9 border-b-[1.5px] px-0.5 text-sm tracking-tight sm:px-1 ${
                     active ? 'font-semibold' : 'font-normal'
                   }`}
                 >
@@ -78,7 +78,7 @@ export function AppChrome({
         role="region"
         aria-label="화면 설정 및 안내"
         style={{ color: theme.ink }}
-        className="fixed top-2.5 right-2.5 z-20 flex items-center gap-0.5 sm:top-4 sm:right-6 sm:gap-2.5"
+        className="fixed top-2.5 right-2 z-20 flex items-center gap-0.5 sm:top-4 sm:right-6 sm:gap-2.5"
       >
         {headerSlot}
 
@@ -89,7 +89,7 @@ export function AppChrome({
           aria-label={audioEnabled ? '소리 끄기' : '소리 켜기'}
           title={audioEnabled ? '소리 켜짐 · 눌러서 음소거' : '소리 꺼짐 · 눌러서 소리 켜기'}
           style={{ color: audioEnabled ? theme.ink : theme.inkMuted }}
-          className="desk-ink-action flex h-9 w-8 items-center justify-center sm:w-9"
+          className="desk-ink-action flex h-9 w-7 items-center justify-center sm:w-9"
         >
           <svg
             aria-hidden="true"
@@ -119,7 +119,7 @@ export function AppChrome({
           onClick={onToggleColorMode}
           aria-label={colorMode === 'light' ? '다크 모드로 전환' : '라이트 모드로 전환'}
           style={{ color: theme.ink }}
-          className="desk-ink-action min-h-9 px-1.5 text-sm font-medium"
+          className="desk-ink-action min-h-9 px-0.5 text-sm font-medium sm:px-1.5"
         >
           {nextModeLabel}
         </button>
@@ -129,7 +129,7 @@ export function AppChrome({
           onClick={onShuffleTheme}
           aria-label="바탕 색 바꾸기"
           title={`${theme.labelKo} · 눌러서 색 바꾸기`}
-          className="desk-ink-action flex h-9 w-9 items-center justify-center"
+          className="desk-ink-action flex h-9 w-7 items-center justify-center sm:w-9"
         >
           <span
             aria-hidden="true"
@@ -146,7 +146,7 @@ export function AppChrome({
           onClick={onOpenHelp}
           aria-label="비우어 안내와 데이터 관리"
           style={{ color: theme.ink }}
-          className="desk-ink-action flex h-9 w-9 items-center justify-center text-[15px] font-semibold"
+          className="desk-ink-action flex h-9 w-7 items-center justify-center text-[15px] font-semibold sm:w-9"
         >
           ?
         </button>

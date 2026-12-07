@@ -753,6 +753,7 @@ export function createCatBoxEngine(
       }
 
       publishSnapshot();
+      renderFrame();
       startLoop();
     },
 
